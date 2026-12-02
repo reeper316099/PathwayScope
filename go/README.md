@@ -11,7 +11,8 @@ This folder is the Go port of PathwayScope. The JavaScript/Electron app in the r
 | 3 | API clients: Reactome content and analysis, UniProt, NCBI (`api`, `reactome`, `geneinfo`, `jsonq`) | done |
 | 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | done: runs in a real window and fetched live data; menu clicks, dialogs, window-position restore and a startup benchmark are not checked yet (see the phase 4 report) |
 | 5 | The page without Node: vendored libraries, native ES modules, a Go prepare step | done |
-| 6 to 7 | packaging, cutover | not started |
+| 6 | Packaging: universal macOS dmg, Windows installer and portable zip, Linux tar.gz and deb; GitHub Actions release workflow; one-time library import | done: builds on all three systems in CI, unsigned; only the Linux program was smoke-run by a machine, nobody has opened the Windows or Mac builds (see the phase 6 report) |
+| 7 | cutover | not started |
 
 ## Layout
 
