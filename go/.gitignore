@@ -1,0 +1,5 @@
+# Build and profiling output
+*.test
+*.prof
+*.out
+/p1check
