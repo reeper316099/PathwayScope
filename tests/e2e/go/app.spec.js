@@ -140,12 +140,16 @@ test('styles that the page sets from JavaScript really are applied (tree indenta
   const indents = await rows.evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).paddingLeft)));
   expect(Math.max(...indents)).toBeGreaterThan(Math.min(...indents));
   await page.click('#brand-link');
-  // some segments of the storage bar are empty on purpose (for example "pinned" before anything is pinned); at least one is not
+  // The bar is drawn after the cache list has loaded (asynchronously). Some segments are empty on purpose (for example "pinned"
+  // before anything is pinned); at least one must have a width, which comes from a style the page sets from JavaScript.
   const segments = page.locator('[data-view=home] .storage-bar > *');
-  if (await segments.count()) {
-    const widths = await segments.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
-    expect(Math.max(...widths)).toBeGreaterThan(0);
-  }
+  await expect(segments.first()).toBeAttached({ timeout: 20_000 });
+  await expect
+    .poll(
+      async () => Math.max(...(await segments.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width)))),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(0);
 });
 
 test('native menu actions reach the page: Settings opens, dark mode toggles, Home opens', async () => {
