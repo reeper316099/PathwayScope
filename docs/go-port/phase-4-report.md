@@ -4,7 +4,32 @@ Date: 2026-12-01. Machine: Apple M2, 16 GB, macOS 27.0.1. Go 1.27.4, Wails 2.17.
 
 ## Short answer
 
-**The desktop app now exists as a Go program: a native window around the existing page, with the same nine page-facing capabilities, the same native menu and shortcuts, and window position saved between runs. The macOS app is 11.9 MB instead of 259.5 MB (21.8x smaller) and the installer image is 5.6 MB instead of 122.9 MB (21.9x smaller).** The real page runs against the real Go backend in headless Chromium and WebKit, 9 tests each, all passing. **What I have not done is open the real native window**, so startup time, memory, the native menu, the "Save as" dialog and the Wails runtime bridge are built but not yet run. I will ask for permission to launch it once.
+**The desktop app exists as a Go program and opens a real native window, but in that real window the page does not finish starting: its calls into the Go backend never complete, so the main area stays blank. This is an open bug, found by the one real launch you approved.** What works: the window opens, the native menu bar (File, Edit, Go, View, Window, Help) is there, the page loads and is styled correctly in the real macOS web view, the process shuts down cleanly. The macOS app is 11.9 MB instead of 259.5 MB (21.8x smaller) and the installer image is 5.6 MB instead of 122.9 MB (21.9x smaller). In headless Chromium and WebKit, which use the same page and the same Go bridge code over HTTP, all 9 end-to-end tests pass. So Phase 4 is **not finished**: the Wails runtime path inside a real window is broken and undiagnosed.
+
+## The one real launch
+
+Done once, with a throw-away data folder (`PATHWAYSCOPE_USER_DATA`), by [`tools/launch-once.py`](../../go/tools/launch-once.py): start the app, wait for the page's first call to reach the Go backend (it would write a cache file), measure memory after 5 s, take one screenshot, quit.
+
+| Result | |
+| --- | --- |
+| Window opened, process alive | yes |
+| Page loaded and styled in the real macOS web view | yes ([screenshot](screenshots/phase4-real-window.png)) |
+| Native menu bar | yes: File, Edit, Go, View, Window, Help (visible in the full screenshot, which I did not commit because it shows your desktop; menu items and shortcuts were not clicked) |
+| Page reached the Go backend within 40 s | **no**: no cache file was written, and the page shows "Reactome release: loading..." with an empty main area |
+| Processes | the app plus 3 WebKit helpers (GPU, WebContent, Networking) = 4, the same count as Electron |
+| Memory (physical footprint, 5 s after launch) | 94 MB (app 32 + WebKit helpers 62) against Electron's 193 MB; resident size 180 MB against 457 MB. **Understated:** the page was stuck, so it never did real work |
+| Startup time to a working page | **not measurable**, because the page never finished starting |
+| Quit | cleanly on SIGTERM, no leftover processes |
+
+What the screenshot shows: the "Home" tab is visible, which only happens when the page found `window.api`, so my bridge script ran. The page then waits for `getAppInfo()`; my script waits up to 10 s for the Wails objects (`window.go.desktop.Bridge` and `window.runtime.EventsOn`) and then gives up with an error, which leaves the page blank. So one of the two objects never appeared.
+
+What I checked without opening a window again:
+
+- `wails generate module` lists all eight methods as `window['go']['desktop']['Bridge'][...]`, so the object path in my script is correct.
+- In Wails' source the runtime and the bindings are injected through `/wails/runtime.js` and `/wails/ipc.js` placed at the start of the page's head, before the page's own security policy, so I do not yet see why they would be missing.
+- The page's strict policy blocks nothing I can find on the Wails path.
+
+I do not know the cause. The most useful next step is one more launch of a diagnostic build that prints what the page can see (`window.go`, `window.runtime`, `window.wails`, which scripts loaded) in the window itself, and that shows a clear error instead of a blank page if the runtime is missing. I have not launched again; you allowed one launch.
 
 ## What was built
 
@@ -20,7 +45,7 @@ Date: 2026-12-01. Machine: Apple M2, 16 GB, macOS 27.0.1. Go 1.27.4, Wails 2.17.
 
 The page's only change: the About line shows the runtime name the backend reports instead of always saying "Electron".
 
-The data folder is the same one the Electron version used (`~/Library/Application Support/PathwayScope/pathwayscope-data-cache` and the same file format), so **an existing cache is reused**.
+The data folder is the same one the Electron version used (`~/Library/Application Support/PathwayScope/pathwayscope-data-cache` and the same file format), so **an existing cache is reused** (checked by the unit tests and the headless suite, not in a real window).
 
 ## Size and build
 
@@ -43,10 +68,7 @@ Not compared: build time of Electron packaging (never timed in Phase 0), and ins
 - **Mutation check:** I broke the backend in 8 places (pin flag, "delete all", cancel handling, link allowlist, data folder name, size total, window-size limit, maximised flag); all 8 were caught.
 - **End-to-end, headless (ran and passed):** 9 tests in headless **Chromium** and the same 9 in headless **WebKit** (the engine behind the macOS and Linux web views), about 5 seconds each. They run the real page against the real Go backend with **recorded real Reactome, UniProt and NCBI responses**, and cover: Home as start page and an honest empty state; a gene lookup with its protein name and ClinVar count; every cached file tagged on disk and shared data owned by nobody; the HER2 alias becoming one ERBB2 card; a full enrichment analysis with unmapped list, tagged cache, a saved session file and an Analysis card; pinning (files aged 400 days are still served and no request is made); deleting one item without touching others; styles set from JavaScript really applied; native menu events reaching the page; and security (exactly nine functions, frozen, calls to other hosts blocked by the policy, refused requests carry their error codes, only allowlisted links reach the system browser and the page never navigates away).
 - **CI:** two new jobs run these on every push (the Go packages with the race detector, and the headless end-to-end suite in both engines).
-- **Not run:**
-  - **The real window.** The native menu, the "Save as" and "Open" dialogs, `window.go.desktop.Bridge` and the menu-event subscription inside a real Wails window, window-position restore, single-instance behaviour, and the actual **startup time and memory** are not verified. The bridge script was written from Wails' documented interface; the headless tests exercise its HTTP path and the same Go bridge methods, not the Wails runtime path.
-  - Windows and Linux builds.
-  - The packaged app was built and ad-hoc signed, but not launched.
+- **Not run:** the native "Save as" and "Open" dialogs, clicking menu items, window-position restore, single-instance behaviour, the Wails runtime bridge working in a real window (it does not, see above), Windows and Linux builds. The packaged app was built and ad-hoc signed, and launched once.
 
 ## Found along the way
 
@@ -64,4 +86,5 @@ Not compared: build time of Electron packaging (never timed in Phase 0), and ins
 
 ## Next
 
-I need your permission for one real launch (a visible window, closed again) to measure startup time and memory against the Electron numbers from Phase 0, and to check the native menu, the Save dialog and the bridge in a real window. After that, Phase 5: a page build without Node (vendored libraries, native ES modules), and the same headless suite as the proof.
+1. **Fix the real-window bridge.** I need your OK for one more visible launch with a diagnostic build (it shows what the page can see and a clear error instead of a blank page). After the fix: re-measure startup time and memory with a working page, and check the menu, the Save dialog and window-position restore in the same launch.
+2. Then Phase 5: a page build without Node (vendored libraries, native ES modules), with the same headless suite as the proof.

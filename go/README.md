@@ -9,7 +9,7 @@ This folder is the Go port of PathwayScope. The JavaScript/Electron app in the r
 | 1 | Pure logic: stats, gene-list parsing, hierarchy, export and sessions, library model, network, summary, links, describe | done |
 | 2 | Services: request validation, allowlists, rate limiter, disk cache (owners, pins), HTTPS fetcher | done |
 | 3 | API clients: Reactome content and analysis, UniProt, NCBI (`api`, `reactome`, `geneinfo`, `jsonq`) | done |
-| 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | done (window-level behaviour not run yet, see the phase 4 report) |
+| 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | **not finished**: works headless, but in a real window the page does not connect to the backend (open bug, see the phase 4 report) |
 | 5 to 7 | no-Node frontend, packaging, cutover | not started |
 
 ## Layout
