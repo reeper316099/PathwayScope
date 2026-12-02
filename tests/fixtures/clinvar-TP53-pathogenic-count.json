@@ -1,0 +1,37 @@
+{
+  "_fixture": {
+    "description": "REAL saved API response used only by tests (not shipped data).",
+    "source": "GET https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=clinvar&term=TP53[gene] AND \"clinsig pathogenic\"[Properties]&retmode=json&retmax=0",
+    "retrievedAt": "2026-12-02T02:28:17Z",
+    "note": "Unmodified."
+  },
+  "data": {
+    "header": {
+      "type": "esearch",
+      "version": "0.3"
+    },
+    "esearchresult": {
+      "count": "1031",
+      "retmax": "0",
+      "retstart": "0",
+      "idlist": [],
+      "translationset": [],
+      "translationstack": [
+        {
+          "term": "TP53[gene]",
+          "field": "gene",
+          "count": "4072",
+          "explode": "N"
+        },
+        {
+          "term": "\"clinsig pathogenic\"[Properties]",
+          "field": "Properties",
+          "count": "266945",
+          "explode": "N"
+        },
+        "AND"
+      ],
+      "querytranslation": "TP53[gene] AND \"clinsig pathogenic\"[Properties]"
+    }
+  }
+}

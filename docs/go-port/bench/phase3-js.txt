@@ -1,0 +1,6 @@
+searchGene x1000                   15.28 ms  (8 KB reply)
+getPathwayDetails x1000            23.90 ms  (6.5 KB reply)
+getParticipants x500               28.51 ms  (28 KB reply)
+getLowestPathways x500             30.19 ms  (25 KB reply)
+getHierarchy x20                   31.27 ms  (about 2,700 nested pathways)
+runAnalysis x50                    38.54 ms  (1,120 result rows over 3 pages + 537 unmapped)

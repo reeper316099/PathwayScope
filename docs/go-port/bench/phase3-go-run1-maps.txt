@@ -1,0 +1,36 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/reeper316099/PathwayScope/go/internal/bench
+cpu: Apple M2
+BenchmarkSearchGene1000-8       	      19	  59480373 ns/op	44678802 B/op	  773611 allocs/op
+BenchmarkSearchGene1000-8       	      19	  58342706 ns/op	44652520 B/op	  773579 allocs/op
+BenchmarkSearchGene1000-8       	      20	  59565127 ns/op	44714376 B/op	  773558 allocs/op
+BenchmarkSearchGene1000-8       	      20	  58287940 ns/op	44657972 B/op	  773566 allocs/op
+BenchmarkSearchGene1000-8       	      20	  58393590 ns/op	44667978 B/op	  773591 allocs/op
+BenchmarkPathwayDetails1000-8   	      15	  75767558 ns/op	45794764 B/op	  745407 allocs/op
+BenchmarkPathwayDetails1000-8   	      15	  75360128 ns/op	45838297 B/op	  745541 allocs/op
+BenchmarkPathwayDetails1000-8   	      15	  75433308 ns/op	45749887 B/op	  745371 allocs/op
+BenchmarkPathwayDetails1000-8   	      15	  75425353 ns/op	45797012 B/op	  745376 allocs/op
+BenchmarkPathwayDetails1000-8   	      15	  75532556 ns/op	45834179 B/op	  745436 allocs/op
+BenchmarkParticipants500-8      	       6	 198231174 ns/op	70541978 B/op	 1102046 allocs/op
+BenchmarkParticipants500-8      	       6	 200089208 ns/op	70591417 B/op	 1102038 allocs/op
+BenchmarkParticipants500-8      	       6	 198422194 ns/op	70623026 B/op	 1102126 allocs/op
+BenchmarkParticipants500-8      	       6	 199953618 ns/op	70612094 B/op	 1102061 allocs/op
+BenchmarkParticipants500-8      	       6	 198449757 ns/op	70637528 B/op	 1102256 allocs/op
+BenchmarkLowestPathways500-8    	       9	 121474944 ns/op	90323680 B/op	 1487726 allocs/op
+BenchmarkLowestPathways500-8    	       9	 122136454 ns/op	90558954 B/op	 1488506 allocs/op
+BenchmarkLowestPathways500-8    	       9	 121084940 ns/op	90405252 B/op	 1488217 allocs/op
+BenchmarkLowestPathways500-8    	       9	 121571551 ns/op	90485281 B/op	 1488290 allocs/op
+BenchmarkLowestPathways500-8    	       9	 121522676 ns/op	90418048 B/op	 1487891 allocs/op
+BenchmarkGetHierarchy20-8       	      22	  51946625 ns/op	48824850 B/op	  434763 allocs/op
+BenchmarkGetHierarchy20-8       	      22	  51821011 ns/op	48825544 B/op	  434766 allocs/op
+BenchmarkGetHierarchy20-8       	      22	  51853159 ns/op	48823809 B/op	  434760 allocs/op
+BenchmarkGetHierarchy20-8       	      22	  52024320 ns/op	48826207 B/op	  434768 allocs/op
+BenchmarkGetHierarchy20-8       	      22	  51859089 ns/op	48828081 B/op	  434773 allocs/op
+BenchmarkRunAnalysis50-8        	       7	 148559893 ns/op	116991114 B/op	 2116068 allocs/op
+BenchmarkRunAnalysis50-8        	       7	 149450655 ns/op	116986876 B/op	 2116060 allocs/op
+BenchmarkRunAnalysis50-8        	       7	 148999905 ns/op	116980234 B/op	 2116120 allocs/op
+BenchmarkRunAnalysis50-8        	       7	 149406970 ns/op	117001158 B/op	 2116132 allocs/op
+BenchmarkRunAnalysis50-8        	       7	 149315923 ns/op	116994905 B/op	 2116100 allocs/op
+PASS
+ok  	github.com/reeper316099/PathwayScope/go/internal/bench	40.349s

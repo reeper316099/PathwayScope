@@ -1,0 +1,35 @@
+{
+ "node": "v22.15.1",
+ "results": [
+  {
+   "label": "searchGene x1000",
+   "ms": 15.277875000000023,
+   "note": "8 KB reply"
+  },
+  {
+   "label": "getPathwayDetails x1000",
+   "ms": 23.899708000000032,
+   "note": "6.5 KB reply"
+  },
+  {
+   "label": "getParticipants x500",
+   "ms": 28.51329199999998,
+   "note": "28 KB reply"
+  },
+  {
+   "label": "getLowestPathways x500",
+   "ms": 30.189250000000015,
+   "note": "25 KB reply"
+  },
+  {
+   "label": "getHierarchy x20",
+   "ms": 31.27470799999992,
+   "note": "about 2,700 nested pathways"
+  },
+  {
+   "label": "runAnalysis x50",
+   "ms": 38.54387500000007,
+   "note": "1,120 result rows over 3 pages + 537 unmapped"
+  }
+ ]
+}

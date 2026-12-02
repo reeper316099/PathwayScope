@@ -72,6 +72,15 @@ func (r Result) MarshalJSON() ([]byte, error) {
 	}{false, r.Err, r.Code})
 }
 
+// IsHTTPError reports whether the server answered with a non-success status (Status and Data are then set).
+func (r Result) IsHTTPError() bool { return !r.OK && r.hasStatus }
+
+// Message returns the error text of a failed result.
+func (r Result) Message() string { return r.Err }
+
+// ErrorCode returns the machine-readable code of a failed result ("timeout", "network", "host-not-allowed", ...).
+func (r Result) ErrorCode() string { return r.Code }
+
 // Fetcher runs validated requests. Every field has a production default except Cache.
 type Fetcher struct {
 	Client    *http.Client
