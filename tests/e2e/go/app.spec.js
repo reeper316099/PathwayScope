@@ -140,10 +140,11 @@ test('styles that the page sets from JavaScript really are applied (tree indenta
   const indents = await rows.evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).paddingLeft)));
   expect(Math.max(...indents)).toBeGreaterThan(Math.min(...indents));
   await page.click('#brand-link');
-  const bar = page.locator('[data-view=home] .storage-bar > *').first();
-  if (await bar.count()) {
-    const w = await bar.evaluate((e) => e.getBoundingClientRect().width);
-    expect(w).toBeGreaterThan(0);
+  // some segments of the storage bar are empty on purpose (for example "pinned" before anything is pinned); at least one is not
+  const segments = page.locator('[data-view=home] .storage-bar > *');
+  if (await segments.count()) {
+    const widths = await segments.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    expect(Math.max(...widths)).toBeGreaterThan(0);
   }
 });
 
