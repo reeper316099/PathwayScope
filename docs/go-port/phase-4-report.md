@@ -4,9 +4,20 @@ Date: 2026-12-01. Machine: Apple M2, 16 GB, macOS 27.0.1. Go 1.27.4, Wails 2.17.
 
 ## Short answer
 
-**The desktop app runs in a real native window: the page loads, talks to the Go backend through the Wails bridge, and fetched live Reactome data ("Reactome release: 98 (2026-09-18) · fetched live").** The macOS app is 11.9 MB instead of 259.5 MB (21.8x smaller) and the installer image is 5.6 MB instead of 122.9 MB (21.9x smaller). Memory 4 s after launch was 100 MB instead of 193 MB (1.9x less). **Startup was not faster in the one cold sample I took: 2.2 s until the page's first call to Go returned, against 0.38 s for Electron's warm runs.** That is a single cold launch of a freshly built app, so it proves little either way; it needs repeated launches.
+**The desktop app runs in a real native window: the page loads, talks to the Go backend through the Wails bridge, and fetches live Reactome data ("Reactome release: 98 (2026-09-18) · fetched live").** Measured on this Mac against the released Electron app, 7 launches each, alternating, with the same method:
 
-Two real launches were done (you approved one, then one more for diagnosis). The first showed a blank page; the cause was **my build process, not Wails** (see below), and a safeguard now stops that from happening silently. In headless Chromium and WebKit, 9 end-to-end tests each pass.
+| | Electron v0.2.0 | Go (Wails) | Go vs Electron |
+| --- | ---: | ---: | ---: |
+| Installer image (macOS arm64) | 122.9 MB | 5.6 MB | 21.9x smaller |
+| Installed app | 259.5 MB | 11.9 MB | 21.8x smaller |
+| Memory 4 s after launch (physical footprint, median of 6 warm runs) | 193 MB | 96.5 MB | 2.0x less |
+| Time until the page's first request has gone through the backend and been cached (median of 6 warm runs) | 0.79 s | 0.64 s | about 20% faster, but see below |
+| Same, first launch after a fresh install | 1.51 s | 2.01 s | slower (one sample each) |
+| Processes | 4 | 4 | same |
+
+**Startup honestly:** warm, Go was about 20% faster in the median (0.64 s against 0.79 s), but the runs overlap (Electron's fastest, 0.53 s, beat Go's slowest, 0.72 s) and each side has only 6 warm samples, so I would call it "similar, probably a little faster" rather than a win. A freshly installed or rebuilt Go app was slower on its very first launch (2.0 s against 1.5 s), probably macOS checking the new signature once. The 0.38 s I quoted for Electron in Phase 0 measures a different event ("Home page rendered", no network) and must not be compared with these numbers.
+
+Two real launches were done earlier to find a blank-page bug; the cause was **my build process, not Wails** (see below), and a safeguard now stops it from happening silently. In headless Chromium and WebKit, 9 end-to-end tests each pass and CI is green.
 
 ## The real launches
 
@@ -32,7 +43,24 @@ Done with a throw-away data folder (`PATHWAYSCOPE_USER_DATA`) by [`tools/launch-
 | Memory, physical footprint, 4 s after launch | **100 MB** (app 32 + WebKit helpers 68) against Electron's 193 MB; resident size 189 MB against 457 MB. Idle Home page, one sample |
 | Quit | cleanly on SIGTERM, no leftover processes |
 
-Caveats on the numbers: one cold sample each; the Electron numbers are the median of six warm runs from Phase 0 and measure "Home page rendered", which is not the same event as "first call to Go returned"; the helpers' memory is found by diffing the list of WebKit processes before and after launch, so it would be wrong if another program started a WebKit process in those seconds.
+### The 7-launch benchmark
+
+[`tools/bench-launch.py`](../../go/tools/bench-launch.py) alternates Go and Electron launches (Go first, then Electron, then Electron first, and so on), each with a fresh empty data folder. **Same measurement for both:** the time from starting the program until the page's first request (the Reactome release lookup the page makes at start) has gone through the backend, over the live network, and been written to the cache folder; then memory 4 s later; then the program is stopped. Raw data: [`bench/phase4-launch-benchmark.json`](bench/phase4-launch-benchmark.json).
+
+| Run | 0 (first) | 1 | 2 | 3 | 4 | 5 | 6 | Median of 1 to 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Go, seconds | 2.01 | 0.66 | 0.64 | 0.72 | 0.64 | 0.59 | 0.64 | **0.64** |
+| Electron, seconds | 1.51 | 0.86 | 1.10 | 0.74 | 0.76 | 0.53 | 0.82 | **0.79** |
+| Go footprint, MB | 99 | 99 | 96 | 96 | 98 | 96 | 97 | **96.5** |
+| Electron footprint, MB | 186 | 186 | 201 | 202 | 185 | 186 | 200 | **193** |
+
+Things that limit these numbers:
+
+- **The live network is part of the measurement** (the request to Reactome), and it varied from 0.25 s to 0.64 s between runs (I timed it with a separate request right before each launch). Subtracting those timings gives a rough app-only median of about 0.22 s for Go and 0.46 s for Electron, but that subtraction is crude (my timing request is not the app's request) and I would not quote it as a result.
+- Run 0 is not a fair cold-start comparison: the Go copy had been re-signed just before (new signature, so macOS checked it again), while the Electron copy had been launched many times before.
+- 6 warm samples each; the timing of one run varies by up to 0.3 s on either side.
+- Memory is the physical footprint of the app plus its helper processes; the Go helpers (WebKit) are found by diffing the process list before and after launch, so another program starting a WebKit process in those seconds would distort it (the values are very stable, so this did not happen).
+- The first (earlier) diagnostic launch showed 2.2 s, consistent with the cold run 0 here.
 
 ## What was built
 
@@ -71,7 +99,7 @@ Not compared: build time of Electron packaging (never timed in Phase 0), and ins
 - **Mutation check:** I broke the backend in 8 places (pin flag, "delete all", cancel handling, link allowlist, data folder name, size total, window-size limit, maximised flag); all 8 were caught.
 - **End-to-end, headless (ran and passed):** 9 tests in headless **Chromium** and the same 9 in headless **WebKit** (the engine behind the macOS and Linux web views), about 5 seconds each. They run the real page against the real Go backend with **recorded real Reactome, UniProt and NCBI responses**, and cover: Home as start page and an honest empty state; a gene lookup with its protein name and ClinVar count; every cached file tagged on disk and shared data owned by nobody; the HER2 alias becoming one ERBB2 card; a full enrichment analysis with unmapped list, tagged cache, a saved session file and an Analysis card; pinning (files aged 400 days are still served and no request is made); deleting one item without touching others; styles set from JavaScript really applied; native menu events reaching the page; and security (exactly nine functions, frozen, calls to other hosts blocked by the policy, refused requests carry their error codes, only allowlisted links reach the system browser and the page never navigates away).
 - **CI:** two new jobs run these on every push (the Go packages with the race detector, and the headless end-to-end suite in both engines).
-- **Not run in the real window:** clicking menu items and their shortcuts, the native "Save as" and "Open" dialogs, window-position restore on the next launch (the program was stopped with a signal, not by closing the window), a gene lookup and an analysis against the live services, single-instance behaviour. Not run at all: Windows and Linux builds, repeated launches for a startup benchmark.
+- **Not run in the real window:** clicking menu items and their shortcuts, the native "Save as" and "Open" dialogs, window-position restore on the next launch (the program was stopped with a signal, not by closing the window), a gene lookup and an analysis against the live services, single-instance behaviour. Not run at all: Windows and Linux builds.
 
 ## Found along the way
 
@@ -91,6 +119,5 @@ Not compared: build time of Electron packaging (never timed in Phase 0), and ins
 
 ## Next
 
-1. **Startup benchmark.** Startup was slower than Electron in the one cold sample. To know whether that is real I need repeated launches (for example 7, the first cold) of the same build, each opening a visible window briefly; I will not do that without your OK. If it is real, likely suspects are the WebKit process start-up and parsing the 737 KB page script; the page script could be made smaller in Phase 5.
-2. **Check the rest in a real window** in the same session: menu items and shortcuts, Save dialog, window-position restore.
-3. Then Phase 5: a page build without Node (vendored libraries, native ES modules), with the same headless suite as the proof.
+1. **Check the rest in a real window**, in one more short session: menu items and shortcuts, the Save and Open dialogs, window-position restore on the next launch.
+2. Then Phase 5: a page build without Node (vendored libraries, native ES modules), with the same headless suite as the proof. The 737 KB page script that both apps parse at start can only get smaller there.
