@@ -63,7 +63,11 @@ jobs:
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb dpkg
       - name: Windows installer tool (NSIS)
         if: matrix.name == 'win'
-        run: choco install nsis -y --no-progress
+        run: |
+          choco install nsis -y --no-progress
+          # the install adds NSIS to the PATH of this step only; make it available to the later steps too
+          echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
+          "/c/Program Files (x86)/NSIS/makensis.exe" -VERSION
 
       - name: Test the Go packages
         working-directory: go
