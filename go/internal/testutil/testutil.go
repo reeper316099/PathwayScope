@@ -2,12 +2,14 @@
 package testutil
 
 import (
+	"bytes"
 	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -20,9 +22,38 @@ func Vectors(t testing.TB, name string, out any) {
 	if err != nil {
 		t.Fatalf("missing vectors %s (run: node go/tools/gen-vectors.mjs): %v", name, err)
 	}
+	// Long repeated strings are stored as {"$repeat":[character, count]}; expand them before decoding into the target type.
+	if bytes.Contains(data, []byte(`"$repeat"`)) {
+		var generic any
+		if err := json.Unmarshal(data, &generic); err != nil {
+			t.Fatalf("bad vectors %s: %v", name, err)
+		}
+		var err error
+		if data, err = json.Marshal(expandRepeats(generic)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := json.Unmarshal(data, out); err != nil {
 		t.Fatalf("bad vectors %s: %v", name, err)
 	}
+}
+
+// expandRepeats replaces {"$repeat":[character, count]} markers with the long string they stand for.
+func expandRepeats(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		if r, ok := x["$repeat"].([]any); ok && len(x) == 1 && len(r) == 2 {
+			return strings.Repeat(r[0].(string), int(r[1].(float64)))
+		}
+		for k, e := range x {
+			x[k] = expandRepeats(e)
+		}
+	case []any:
+		for i, e := range x {
+			x[i] = expandRepeats(e)
+		}
+	}
+	return v
 }
 
 // Normalize converts any value to its plain-JSON form (maps, slices, float64) so it can be compared with decoded vectors.

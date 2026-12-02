@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/reeper316099/PathwayScope/go/internal/bench
+cpu: Apple M2
+BenchmarkDiskReadWarm2000-8            	       5	 220836458 ns/op	23178905 B/op	   22042 allocs/op
+BenchmarkDiskReadWarm2000-8            	       5	 216347500 ns/op	23147142 B/op	   22045 allocs/op
+BenchmarkDiskReadWarm2000-8            	       5	 211799717 ns/op	23179161 B/op	   22045 allocs/op
+BenchmarkDiskReadWarm2000-8            	       5	 216819058 ns/op	23178995 B/op	   22043 allocs/op
+BenchmarkDiskReadWarm2000-8            	       5	 217199850 ns/op	23178851 B/op	   22041 allocs/op
+BenchmarkFetchNetwork300Sequential-8   	      61	  19245186 ns/op	11575764 B/op	   38986 allocs/op
+BenchmarkFetchNetwork300Sequential-8   	      61	  19349885 ns/op	11586021 B/op	   39001 allocs/op
+BenchmarkFetchNetwork300Sequential-8   	      60	  19280184 ns/op	11588275 B/op	   39007 allocs/op
+BenchmarkFetchNetwork300Sequential-8   	      62	  19372140 ns/op	11603944 B/op	   39025 allocs/op
+BenchmarkFetchNetwork300Sequential-8   	      58	  19315619 ns/op	11605380 B/op	   39031 allocs/op
+BenchmarkFetchNetwork300Batches20-8    	      96	  12252938 ns/op	12259890 B/op	   40401 allocs/op
+BenchmarkFetchNetwork300Batches20-8    	     100	  12232298 ns/op	12224235 B/op	   40342 allocs/op
+BenchmarkFetchNetwork300Batches20-8    	      97	  12187552 ns/op	12244661 B/op	   40366 allocs/op
+BenchmarkFetchNetwork300Batches20-8    	      98	  11941503 ns/op	12207601 B/op	   40314 allocs/op
+BenchmarkFetchNetwork300Batches20-8    	      98	  11128387 ns/op	12129490 B/op	   40189 allocs/op
+BenchmarkFetchCacheHits300-8           	       9	 120856431 ns/op	 6753120 B/op	   21536 allocs/op
+BenchmarkFetchCacheHits300-8           	       8	 126847500 ns/op	 6725865 B/op	   21540 allocs/op
+BenchmarkFetchCacheHits300-8           	       9	 120404065 ns/op	 6737490 B/op	   21534 allocs/op
+BenchmarkFetchCacheHits300-8           	       8	 125515088 ns/op	 6752705 B/op	   21535 allocs/op
+BenchmarkFetchCacheHits300-8           	       8	 126821636 ns/op	 6752017 B/op	   21534 allocs/op
+PASS
+ok  	github.com/reeper316099/PathwayScope/go/internal/bench	131.751s

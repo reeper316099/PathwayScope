@@ -1,0 +1,50 @@
+{
+ "node": "v22.15.1",
+ "results": [
+  {
+   "label": "validateFetchRequest x120",
+   "ms": 25.204791999999998,
+   "note": "120 cases x 100 rounds = 12,000 calls"
+  },
+  {
+   "label": "cacheKey x10000 (5 KB body)",
+   "ms": 30.2322079999999,
+   "note": "10,000 SHA-256 keys"
+  },
+  {
+   "label": "disk write x2000",
+   "ms": 1597.131542,
+   "note": "2,000 entries, 5 KB each, with description files"
+  },
+  {
+   "label": "disk read x2000",
+   "ms": 270.5848330000008,
+   "note": "2,000 reads"
+  },
+  {
+   "label": "disk list (2000 entries)",
+   "ms": 270.3785000000007,
+   "note": "reads 2,000 small description files"
+  },
+  {
+   "label": "disk removeOwner (40 entries)",
+   "ms": 300.12737500000003,
+   "note": "scan 2,000 description files, delete 40"
+  },
+  {
+   "label": "fetch network x300 (sequential)",
+   "ms": 46.899874999999156,
+   "note": "300 requests, 5 KB JSON, no caching"
+  },
+  {
+   "label": "fetch network x300 (20 at once)",
+   "ms": 30.069374999999127,
+   "note": "300 requests in batches of 20"
+  },
+  {
+   "label": "fetch cache hits x300",
+   "ms": 124.87804200000028,
+   "note": "300 fresh cache hits"
+  }
+ ]
+}

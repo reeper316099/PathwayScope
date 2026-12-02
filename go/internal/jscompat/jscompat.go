@@ -5,6 +5,7 @@ package jscompat
 import (
 	"math"
 	"math/big"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -306,4 +307,64 @@ func String(v any) string {
 		return strings.Join(parts, ",")
 	}
 	return "[object Object]"
+}
+
+var (
+	reDecimal = regexp.MustCompile(`^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$`)
+	reHex     = regexp.MustCompile(`^0[xX][0-9a-fA-F]+$`)
+	reOct     = regexp.MustCompile(`^0[oO][0-7]+$`)
+	reBin     = regexp.MustCompile(`^0[bB][01]+$`)
+)
+
+// ToNumber converts a decoded JSON value like JavaScript's Number(value): numeric strings parse, "" is 0, junk is NaN.
+func ToNumber(v any) float64 {
+	switch t := v.(type) {
+	case nil:
+		return 0
+	case bool:
+		if t {
+			return 1
+		}
+		return 0
+	case float64:
+		return t
+	case string:
+		return stringToNumber(t)
+	case []any:
+		return stringToNumber(String(t))
+	}
+	return math.NaN()
+}
+
+// stringToNumber parses text like JavaScript's StringToNumber (whitespace trimmed; hex, octal, binary and Infinity accepted).
+func stringToNumber(s string) float64 {
+	s = Trim(s)
+	switch {
+	case s == "":
+		return 0
+	case s == "Infinity" || s == "+Infinity":
+		return math.Inf(1)
+	case s == "-Infinity":
+		return math.Inf(-1)
+	case reHex.MatchString(s):
+		return parseBase(s[2:], 16)
+	case reOct.MatchString(s):
+		return parseBase(s[2:], 8)
+	case reBin.MatchString(s):
+		return parseBase(s[2:], 2)
+	case reDecimal.MatchString(s):
+		f, _ := strconv.ParseFloat(s, 64)
+		return f
+	}
+	return math.NaN()
+}
+
+// parseBase parses digits in the given base into a float64 (large values lose precision, like JavaScript).
+func parseBase(digits string, base int) float64 {
+	n := 0.0
+	for _, c := range digits {
+		d := float64(strings.IndexRune("0123456789abcdef", c|0x20))
+		n = n*float64(base) + d
+	}
+	return n
 }

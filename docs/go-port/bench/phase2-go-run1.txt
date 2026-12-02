@@ -1,0 +1,51 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/reeper316099/PathwayScope/go/internal/bench
+cpu: Apple M2
+BenchmarkValidateFetchRequest120x100-8   	      68	  17299379 ns/op	73842920 B/op	  243247 allocs/op
+BenchmarkValidateFetchRequest120x100-8   	      68	  17407547 ns/op	73832819 B/op	  243247 allocs/op
+BenchmarkValidateFetchRequest120x100-8   	      69	  17261005 ns/op	73836572 B/op	  243245 allocs/op
+BenchmarkValidateFetchRequest120x100-8   	      68	  17124734 ns/op	73833569 B/op	  243244 allocs/op
+BenchmarkValidateFetchRequest120x100-8   	      69	  17367165 ns/op	73853180 B/op	  243249 allocs/op
+BenchmarkCacheKey10000-8                 	      45	  25763635 ns/op	58597737 B/op	   79900 allocs/op
+BenchmarkCacheKey10000-8                 	      45	  25741169 ns/op	58597744 B/op	   79900 allocs/op
+BenchmarkCacheKey10000-8                 	      46	  25768497 ns/op	58597736 B/op	   79900 allocs/op
+BenchmarkCacheKey10000-8                 	      45	  25720568 ns/op	58597754 B/op	   79901 allocs/op
+BenchmarkCacheKey10000-8                 	      46	  25729436 ns/op	58597822 B/op	   79901 allocs/op
+BenchmarkDiskWrite2000-8                 	       2	 811879354 ns/op	39103092 B/op	   92138 allocs/op
+BenchmarkDiskWrite2000-8                 	       2	 841450416 ns/op	39115368 B/op	   92216 allocs/op
+BenchmarkDiskWrite2000-8                 	       2	 822157334 ns/op	39113240 B/op	   92207 allocs/op
+BenchmarkDiskWrite2000-8                 	       2	 822811666 ns/op	39113144 B/op	   92206 allocs/op
+BenchmarkDiskWrite2000-8                 	       2	 813054312 ns/op	39115392 B/op	   92218 allocs/op
+BenchmarkDiskRead2000-8                  	       1	5041700458 ns/op	23154704 B/op	   22144 allocs/op
+BenchmarkDiskRead2000-8                  	       1	3602035000 ns/op	23149264 B/op	   22061 allocs/op
+BenchmarkDiskRead2000-8                  	       1	3708379917 ns/op	23149024 B/op	   22061 allocs/op
+BenchmarkDiskRead2000-8                  	       1	3278269000 ns/op	23149104 B/op	   22062 allocs/op
+BenchmarkDiskRead2000-8                  	       1	3886278292 ns/op	23150000 B/op	   22070 allocs/op
+BenchmarkDiskList2000-8                  	       6	 202297639 ns/op	 4385305 B/op	   35988 allocs/op
+BenchmarkDiskList2000-8                  	       5	 209030825 ns/op	 4380822 B/op	   35984 allocs/op
+BenchmarkDiskList2000-8                  	       5	 206661058 ns/op	 4382067 B/op	   35995 allocs/op
+BenchmarkDiskList2000-8                  	       5	 210575200 ns/op	 4377667 B/op	   35960 allocs/op
+BenchmarkDiskList2000-8                  	       6	 205814736 ns/op	 4388988 B/op	   36002 allocs/op
+BenchmarkDiskRemoveOwner-8               	       5	 216222317 ns/op	 3706003 B/op	   36240 allocs/op
+BenchmarkDiskRemoveOwner-8               	       5	 222058392 ns/op	 3704331 B/op	   36237 allocs/op
+BenchmarkDiskRemoveOwner-8               	       5	 215681700 ns/op	 3704177 B/op	   36237 allocs/op
+BenchmarkDiskRemoveOwner-8               	       5	 214701358 ns/op	 3698843 B/op	   36218 allocs/op
+BenchmarkDiskRemoveOwner-8               	       5	 221112750 ns/op	 3695782 B/op	   36207 allocs/op
+BenchmarkFetchNetwork300Sequential-8     	      62	  19185432 ns/op	11594139 B/op	   39017 allocs/op
+BenchmarkFetchNetwork300Sequential-8     	      57	  19214995 ns/op	11597370 B/op	   39020 allocs/op
+BenchmarkFetchNetwork300Sequential-8     	      58	  19219710 ns/op	11583617 B/op	   38999 allocs/op
+BenchmarkFetchNetwork300Sequential-8     	      58	  19133409 ns/op	11583628 B/op	   38998 allocs/op
+BenchmarkFetchNetwork300Sequential-8     	      60	  19248281 ns/op	11595162 B/op	   39014 allocs/op
+BenchmarkFetchNetwork300Batches20-8      	      16	  67962969 ns/op	48516821 B/op	  263565 allocs/op
+BenchmarkFetchNetwork300Batches20-8      	      16	  67247922 ns/op	47440775 B/op	  257079 allocs/op
+BenchmarkFetchNetwork300Batches20-8      	      16	  66942523 ns/op	47662024 B/op	  258098 allocs/op
+BenchmarkFetchNetwork300Batches20-8      	      16	  67497943 ns/op	48048800 B/op	  260656 allocs/op
+BenchmarkFetchNetwork300Batches20-8      	      18	  66110722 ns/op	47251255 B/op	  255525 allocs/op
+BenchmarkFetchCacheHits300-8             	       9	 125016190 ns/op	 6735330 B/op	   21531 allocs/op
+BenchmarkFetchCacheHits300-8             	       9	 119184361 ns/op	 6735176 B/op	   21531 allocs/op
+BenchmarkFetchCacheHits300-8             	       9	 121600037 ns/op	 6753578 B/op	   21536 allocs/op
+BenchmarkFetchCacheHits300-8             	       9	 119593824 ns/op	 6753614 B/op	   21536 allocs/op
+BenchmarkFetchCacheHits300-8             	       9	 121231329 ns/op	 6751853 B/op	   21533 allocs/op
+PASS
+ok  	github.com/reeper316099/PathwayScope/go/internal/bench	161.442s

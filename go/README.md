@@ -7,7 +7,8 @@ This folder is the Go port of PathwayScope. The JavaScript/Electron app in the r
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Pure logic: stats, gene-list parsing, hierarchy, export and sessions, library model, network, summary, links, describe | done |
-| 2 to 7 | Services, API clients, Wails shell, no-Node frontend, packaging, cutover | not started |
+| 2 | Services: request validation, allowlists, rate limiter, disk cache (owners, pins), HTTPS fetcher | done |
+| 3 to 7 | API clients, Wails shell, no-Node frontend, packaging, cutover | not started |
 
 ## Layout
 
@@ -16,12 +17,13 @@ go/
   internal/
     jscompat/   JavaScript number formatting, whitespace and locale sorting, so output is identical
     model/      shared data types (enrichment rows, sessions)
-    stats/ summary/ links/ describe/ genelist/ network/ export/ hierarchy/ library/
+    stats/ summary/ links/ describe/ genelist/ network/ export/ hierarchy/ library/   (phase 1)
+    allowlist/ validate/ diskcache/ fetch/                                         (phase 2)
     testutil/   loads the recorded JavaScript outputs
     bench/      benchmarks that match tools/bench-js.mjs
   cmd/p1check/  tiny command-line demo of the gene-list parser
   testdata/vectors/   outputs recorded from the ORIGINAL JavaScript code
-  tools/        gen-vectors.mjs (records the vectors), bench-js.mjs, bench-compare.mjs
+  tools/        gen-vectors.mjs and gen-vectors-p2.mjs (record the vectors), bench-*.mjs
 ```
 
 ## How correctness is proven
@@ -35,7 +37,7 @@ cd go && go test ./...
 ```
 
 ```bash
-node go/tools/gen-vectors.mjs
+node go/tools/gen-vectors.mjs && node go/tools/gen-vectors-p2.mjs
 ```
 
 The second command re-records the vectors (needs Node, and only matters while the JavaScript version still exists).
