@@ -339,6 +339,40 @@ export function importHistory(lib, history, now = new Date()) {
   }
 }
 
+// One-time import for a new installation that finds stored data from an earlier one (for example after switching to the Go app,
+// whose page storage starts empty): rebuilds a gene or pathway item for every owner recorded on the cached files that the
+// library does not know yet. Folders, pins and saved sessions cannot be recovered this way; gene aliases appear as items of
+// their own; labels fall back to the symbol or the pathway id. It never overwrites an existing item. Returns how many it added.
+export function adoptStoredData(lib, entries, now = new Date()) {
+  const firstSeen = new Map();
+  for (const e of entries) {
+    for (const owner of e.owners ?? []) {
+      if (!/^(gene|pathway):/.test(owner) || !OWNER_PATTERN.test(owner)) continue;
+      const at = Number.isFinite(e.cachedAt) ? e.cachedAt : now.getTime();
+      firstSeen.set(owner, Math.min(firstSeen.get(owner) ?? at, at));
+    }
+  }
+  let added = 0;
+  for (const [owner, at] of firstSeen) {
+    if (findItemByOwner(lib, owner)) continue;
+    const type = owner.slice(0, owner.indexOf(':'));
+    const key = owner.slice(owner.indexOf(':') + 1);
+    const when = new Date(at);
+    upsertItem(
+      lib,
+      {
+        type,
+        key,
+        label: type === 'gene' ? key.toUpperCase() : key,
+        createdAt: when.toISOString(),
+      },
+      when,
+    );
+    added += 1;
+  }
+  return added;
+}
+
 // Checks that loaded JSON looks like a library; returns a clean copy or an empty library if it does not.
 export function parseLibrary(raw) {
   try {

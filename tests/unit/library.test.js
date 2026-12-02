@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LibraryError,
+  adoptStoredData,
   MAX_FOLDER_DEPTH,
   addToFolder,
   childFolders,
@@ -418,5 +419,55 @@ describe('persistence', () => {
     expect(store.lib).toEqual(emptyLibrary());
     expect(store.save()).toBe(false);
     expect(() => store.clear()).not.toThrow();
+  });
+});
+
+describe('adoptStoredData (first start after switching apps)', () => {
+  const entry = (owners, cachedAt) => ({ key: 'k', bytes: 1, kind: 'gene', owners, cachedAt });
+
+  it('rebuilds gene and pathway items from cached owners, with the earliest cache time, and ignores analyses and junk', () => {
+    const lib = emptyLibrary();
+    const added = adoptStoredData(lib, [
+      entry(['gene:TP53'], 2000),
+      entry(['gene:TP53', 'pathway:R-HSA-69541'], 1000),
+      entry(['analysis:abc', 'bad', 'gene:', 'gene:has space'], 3000),
+      entry([], 4000),
+    ]);
+    expect(added).toBe(2);
+    expect(Object.keys(lib.items).sort()).toEqual(['gene:TP53', 'pathway:R-HSA-69541']);
+    expect(lib.items['gene:TP53']).toMatchObject({
+      type: 'gene',
+      key: 'TP53',
+      label: 'TP53',
+      pinned: false,
+      folderIds: [],
+    });
+    expect(lib.items['gene:TP53'].createdAt).toBe(new Date(1000).toISOString());
+    expect(lib.items['pathway:R-HSA-69541'].label).toBe('R-HSA-69541');
+  });
+
+  it('never overwrites or duplicates what the library already knows, including aliases', () => {
+    const lib = emptyLibrary();
+    upsertItem(lib, { type: 'gene', key: 'ERBB2', label: 'ERBB2 (kept)', aliases: ['HER2'] });
+    const added = adoptStoredData(lib, [entry(['gene:HER2', 'gene:ERBB2', 'gene:KRAS'], 5)]);
+    expect(added).toBe(1);
+    expect(lib.items['gene:ERBB2'].label).toBe('ERBB2 (kept)');
+    expect(lib.items['gene:KRAS']).toBeTruthy();
+    expect(adoptStoredData(lib, [entry(['gene:KRAS'], 5)])).toBe(0);
+  });
+
+  it('copes with missing owner lists and cache times', () => {
+    const lib = emptyLibrary();
+    expect(
+      adoptStoredData(
+        lib,
+        [
+          { key: 'a', bytes: 1, kind: 'gene' },
+          { key: 'b', owners: ['gene:ATM'] },
+        ],
+        new Date(7000),
+      ),
+    ).toBe(1);
+    expect(lib.items['gene:ATM'].createdAt).toBe(new Date(7000).toISOString());
   });
 });

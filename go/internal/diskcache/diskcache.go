@@ -13,11 +13,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/reeper316099/PathwayScope/go/internal/jscompat"
 )
@@ -88,7 +90,7 @@ func (c *DiskCache) path(name string) string { return filepath.Join(c.Dir, name)
 
 // ReadMeta reads one entry's description file, or nil if it is missing or unreadable.
 func (c *DiskCache) ReadMeta(key string) *Meta {
-	data, err := os.ReadFile(c.path(key + ".meta"))
+	data, err := readFile(c.path(key + ".meta"))
 	if err != nil {
 		return nil
 	}
@@ -116,7 +118,7 @@ func (c *DiskCache) loadPins() {
 	}
 	c.loaded = true
 	c.pins = []string{}
-	data, err := os.ReadFile(c.path("pins.state"))
+	data, err := readFile(c.path("pins.state"))
 	if err != nil {
 		return
 	}
@@ -197,13 +199,31 @@ func union(a, b []string) []string {
 	return out
 }
 
+// retryWindows runs op, and on Windows repeats it for a few milliseconds when it fails: Windows refuses to replace, delete or open a
+// file for the instant another goroutine has it open, which Linux and macOS allow. Other systems run op once.
+func retryWindows(op func() error) error {
+	err := op()
+	for i := 0; i < 50 && err != nil && runtime.GOOS == "windows" && !errors.Is(err, os.ErrNotExist); i++ {
+		time.Sleep(2 * time.Millisecond)
+		err = op()
+	}
+	return err
+}
+
+// readFile reads a whole file (with the Windows retry above).
+func readFile(path string) ([]byte, error) {
+	var data []byte
+	err := retryWindows(func() (e error) { data, e = os.ReadFile(path); return })
+	return data, err
+}
+
 // writeFileAtomic writes to a temporary file and renames it, so a crash never leaves half a file.
 func writeFileAtomic(path string, data []byte) error {
 	tmp := fmt.Sprintf("%s.%d.%d.tmp", path, os.Getpid(), tmpCounter.Add(1))
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := retryWindows(func() error { return os.Rename(tmp, path) }); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}
@@ -286,7 +306,7 @@ func (c *DiskCache) RemoveOwner(owner string) (removed int, freedBytes int64, er
 
 // Read reads an entry (even if stale; the caller decides by age) or returns nil when missing or corrupt.
 func (c *DiskCache) Read(key string) *Entry {
-	data, err := os.ReadFile(c.path(key + ".json"))
+	data, err := readFile(c.path(key + ".json"))
 	if err != nil {
 		return nil
 	}

@@ -9,6 +9,7 @@ import {
   deleteFolder,
   folderPath,
   folderUsage,
+  adoptStoredData,
   importHistory,
   listContents,
   ownerId,
@@ -28,6 +29,7 @@ import { emit, libraryStore, store } from './state.js';
 
 const TYPE_NAME = { gene: 'Gene', pathway: 'Pathway', analysis: 'Analysis' };
 const IMPORTED_KEY = 'ps:library:history-imported';
+const ADOPTED_KEY = 'ps:library:stored-data-adopted';
 const SORTS = { recent: 'Recently opened', size: 'Size (largest first)', name: 'Name (A to Z)' };
 
 // Creates the Home view inside `root`. ctx: { navigateGene(symbol), openPathwayItem(stId), openAnalysis(id), go(mode) }.
@@ -55,6 +57,21 @@ export function createHomeView(root, ctx) {
       const reply = await window.api.listCache();
       if (reply.ok) {
         entries = reply.entries;
+        // A fresh installation that finds stored data from an earlier one rebuilds its items once (see adoptStoredData).
+        if (
+          ls &&
+          !ls.getItem(ADOPTED_KEY) &&
+          Object.keys(lib.items).length === 0 &&
+          entries.length > 0
+        ) {
+          adoptStoredData(lib, entries);
+          libraryStore.save();
+        }
+        try {
+          ls?.setItem(ADOPTED_KEY, '1');
+        } catch {
+          // Tried again next time; it only runs while the library is empty.
+        }
         // Keep the cache layer's pins in step with the library (e.g. if the pins file was lost).
         for (const item of Object.values(lib.items)) {
           if (!item.pinned) continue;

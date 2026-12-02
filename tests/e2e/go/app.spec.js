@@ -173,6 +173,25 @@ test('the page is built without Node: native ES modules and vendored libraries, 
   expect(info.resources).toEqual(expect.arrayContaining(['/vendor/chart.js', '/vendor/cytoscape.js', '/vendor/dompurify.js']));
 });
 
+test('a fresh start that finds stored data rebuilds gene cards once (the old page storage does not carry over)', async ({ browser }) => {
+  // a new browser context has empty page storage, like the Go app's first start after the Electron app; the cache folder is not empty
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const fresh = await ctx.newPage();
+  await open(fresh, server, '#/home');
+  await expect(fresh.locator('.lib-card[data-id="gene:TP53"]')).toBeVisible({ timeout: 20_000 });
+  await expect(fresh.locator('.lib-card[data-id="gene:TP53"] h3')).toHaveText('TP53');
+  await expect(fresh.locator('.lib-card[data-id^="analysis:"]')).toHaveCount(0); // sessions live in the page storage and cannot be rebuilt
+  // deleting the item is final: it is not rebuilt on the next visit
+  await fresh.getByRole('button', { name: 'Delete TP53' }).click();
+  await fresh.locator('dialog.modal[open]').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(fresh.locator('.lib-card[data-id="gene:TP53"]')).toHaveCount(0);
+  await fresh.reload();
+  await fresh.waitForFunction(() => !document.getElementById('data-status').textContent.includes('loading'));
+  await expect(fresh.locator('[data-view=home] .card[aria-label="Library"]')).toBeVisible({ timeout: 20_000 });
+  await expect(fresh.locator('.lib-card[data-id="gene:TP53"]')).toHaveCount(0);
+  await ctx.close();
+});
+
 test('native menu actions reach the page: Settings opens, dark mode toggles, Home opens', async () => {
   await open(page, server, '#/home');
   const emit = (action, payload) => fetch(`${server.url}/__emit`, { method: 'POST', body: JSON.stringify({ action, payload }) });
