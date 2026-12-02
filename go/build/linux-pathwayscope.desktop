@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PathwayScope
+GenericName=Pathway explorer
+Comment=Interactive pathway explorer on the Reactome knowledgebase
+Exec=pathwayscope
+Icon=pathwayscope
+Terminal=false
+Categories=Education;Science;Biology;
+StartupWMClass=PathwayScope

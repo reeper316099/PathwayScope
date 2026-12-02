@@ -88,7 +88,7 @@ func main() {
 		Menu:             buildMenu(sh, userData, cache),
 		Bind:             []any{bridge},
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "com.reeper316099.pathwayscope",
+			UniqueId: "io.github.reeper316099.pathwayscope",
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
 				wr.WindowUnminimise(sh.ctx)
 				wr.Show(sh.ctx)

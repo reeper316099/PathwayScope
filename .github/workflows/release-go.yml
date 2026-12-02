@@ -1,0 +1,184 @@
+# Release of the Go (Wails) app: builds on macOS, Windows and Linux, packages installers/archives, adds SHA256SUMS.txt.
+#  - Run by hand (Actions -> "Release (Go app)" -> Run workflow): builds everything and keeps the files as workflow artifacts
+#    (private, 7 days). Nothing is published.
+#  - Push a tag like go-v0.3.0: the same builds, then a GitHub PRERELEASE is created with the files and the checksums.
+# The files are UNSIGNED (macOS: ad-hoc only, not notarized; Windows: no certificate). Only official actions/* actions and the
+# preinstalled GitHub CLI are used.
+name: Release (Go app)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build, for example 0.3.0 or 0.3.0-rc1 (ignored when a tag triggers the run)'
+        required: true
+        default: '0.0.0-dev'
+  push:
+    tags: ['go-v*']
+
+permissions:
+  contents: read
+
+env:
+  WAILS_VERSION: v2.17.1
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: mac }
+          - { os: windows-latest, name: win }
+          - { os: ubuntu-latest, name: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Work out the version
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then v="${GITHUB_REF_NAME#go-v}"; else v="$INPUT_VERSION"; fi
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "bad version: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "numeric=${v%%-*}" >> "$GITHUB_OUTPUT"
+          echo "Building PathwayScope $v"
+
+      - name: Install the Wails command line tool
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+      - name: Linux build dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb dpkg
+      - name: Windows installer tool (NSIS)
+        if: matrix.name == 'win'
+        run: choco install nsis -y --no-progress
+
+      - name: Test the Go packages
+        working-directory: go
+        run: |
+          go vet ./internal/... ./cmd/...
+          go test ./internal/... ./cmd/...
+      - name: Build the page (no Node)
+        working-directory: go
+        run: go run ./tools/prepare
+      - name: Put the version into the app information
+        working-directory: go
+        env:
+          NUMERIC: ${{ steps.v.outputs.numeric }}
+        run: |
+          sed -i.bak "s/\"productVersion\": \"[^\"]*\"/\"productVersion\": \"$NUMERIC\"/" wails.json
+          rm wails.json.bak
+          grep productVersion wails.json
+
+      - name: Build (macOS, one universal app for Apple Silicon and Intel)
+        if: matrix.name == 'mac'
+        working-directory: go
+        run: wails build -platform darwin/universal -skipbindings -clean -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+      - name: Build (Windows)
+        if: matrix.name == 'win'
+        working-directory: go
+        run: wails build -platform windows/amd64 -nsis -skipbindings -clean -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+      - name: Build (Linux)
+        if: matrix.name == 'linux'
+        working-directory: go
+        run: wails build -platform linux/amd64 -tags webkit2_41 -skipbindings -clean -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+
+      - name: Package
+        working-directory: go
+        env:
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          mkdir -p ../dist
+          case "${{ matrix.name }}" in
+            mac) sh scripts/package-macos.sh "$V" ../dist ;;
+            linux) sh scripts/package-linux.sh "$V" ../dist ;;
+            win)
+              cp build/bin/PathwayScope-amd64-installer.exe "../dist/PathwayScope-Go-$V-win-x64-setup.exe"
+              mkdir portable && cp build/bin/PathwayScope.exe portable/ && printf 'PathwayScope %s (Go build), portable. Needs the Microsoft Edge WebView2 runtime (included in current Windows 10 and 11). Not signed. Data folder: %%AppData%%\\PathwayScope\r\n' "$V" > portable/README.txt
+              powershell -NoProfile -Command "Compress-Archive -Path portable/* -DestinationPath ../dist/PathwayScope-Go-$V-win-x64-portable.zip"
+              ;;
+          esac
+          ls -l ../dist
+
+      # A smoke test of the real program: start it, and see whether the page reaches the Go backend and caches its first request
+      # (needs the live Reactome service, so it only reports; it never fails the build).
+      - name: Smoke test the Linux program under a virtual display (report only)
+        if: matrix.name == 'linux'
+        continue-on-error: true
+        run: |
+          data="$(mktemp -d)"
+          PATHWAYSCOPE_USER_DATA="$data" xvfb-run -a go/build/bin/PathwayScope > "$data/app.log" 2>&1 &
+          pid=$!
+          ok=no
+          for i in $(seq 1 60); do
+            if ls "$data"/pathwayscope-data-cache/*.json >/dev/null 2>&1; then ok=yes; break; fi
+            kill -0 $pid 2>/dev/null || break
+            sleep 1
+          done
+          kill $pid 2>/dev/null || true
+          echo "page reached the Go backend and cached its first request: $ok (after about $i s)"
+          echo "### Linux smoke test: page reached the Go backend: $ok" >> "$GITHUB_STEP_SUMMARY"
+          cat "$data/app.log" | tail -20
+      - name: Smoke test the Windows program (report only)
+        if: matrix.name == 'win'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'ps-smoke'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $env:PATHWAYSCOPE_USER_DATA = $data
+          $p = Start-Process -FilePath 'go/build/bin/PathwayScope.exe' -PassThru
+          $ok = 'no'
+          for ($i = 0; $i -lt 60; $i++) {
+            if (Get-ChildItem -Path (Join-Path $data 'pathwayscope-data-cache') -Filter *.json -ErrorAction SilentlyContinue) { $ok = 'yes'; break }
+            if ($p.HasExited) { break }
+            Start-Sleep -Seconds 1
+          }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          "page reached the Go backend and cached its first request: $ok (after about $i s)"
+          "### Windows smoke test: page reached the Go backend: $ok" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/*
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    # Only for tags: create a GitHub PRERELEASE with the files and SHA256SUMS.txt.
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums and prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag \
+            --title "PathwayScope ${GITHUB_REF_NAME#go-v} (Go build, preview)" \
+            --notes "Preview of the Go (Wails) version: much smaller than the Electron builds. Unsigned: macOS asks you to confirm the first start, Windows shows SmartScreen. Verify files with SHA256SUMS.txt." \
+            *
