@@ -80,6 +80,7 @@ func main() {
 	bridge := desktop.NewBridge(svc, appCtx)
 	state := windowstate.Load(userData)
 	normal := state // the last size the window had while not maximised
+	titleBar := 0   // height the window frame adds to the requested content height (macOS title bar); measured at startup
 
 	err = wails.Run(&options.App{
 		Title: "PathwayScope", Width: state.Width, Height: state.Height, MinWidth: 1000, MinHeight: 700,
@@ -97,6 +98,11 @@ func main() {
 		OnStartup: func(ctx context.Context) {
 			sh.ctx = ctx
 			appCtx.Set(ctx)
+			// WindowGetSize reports the whole frame but the requested size is the content area: measure the difference once, or the
+			// saved height would grow by the title bar height at every start.
+			if _, h := wr.WindowGetSize(ctx); h > state.Height && h-state.Height <= 100 {
+				titleBar = h - state.Height
+			}
 			if state.X != nil && state.Y != nil {
 				wr.WindowSetPosition(ctx, *state.X, *state.Y)
 			}
@@ -109,7 +115,7 @@ func main() {
 			if !maximised {
 				w, h := wr.WindowGetSize(ctx)
 				x, y := wr.WindowGetPosition(ctx)
-				normal = windowstate.State{Width: w, Height: h, X: &x, Y: &y}
+				normal = windowstate.State{Width: w, Height: h - titleBar, X: &x, Y: &y}
 			}
 			normal.Maximized = maximised
 			_ = windowstate.Save(userData, normal) // failing to save the window size is harmless

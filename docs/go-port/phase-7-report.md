@@ -59,7 +59,7 @@ Pure computation in Go is not uniformly faster than Node's V8 for this app's sma
 
 - **The renamed `release.yml` has never run for a tag.** It did run by hand after the rename (macOS, Windows and Linux builds passed, `publish` skipped as designed, nothing released), so only the tag-triggered publish step is untested.
 - No release or tag was created. The next release version is for you to pick; `CHANGELOG.md` has an Unreleased section.
-- Still never done by a person: opening the macOS, Windows and Linux builds and checking menu items and shortcuts, Save/Open dialogs, and window-position restore.
+- A real-window check on macOS found and fixed a window-height drift bug; menu items, shortcuts and Save/Open dialogs are still unchecked, and nothing was run in a real window on Windows or Linux. See [real-window-check-mac.md](real-window-check-mac.md).
 - The recorded test vectors in `go/testdata/vectors` are now frozen: the scripts that recorded them from the JavaScript code were deleted (they needed `electron/`). To re-record you would check out `2ab584b`.
 - The cache and window-state formats are unchanged, so an existing v0.2.0 library is picked up once (see phase 6 for the limits of that import).
 - Unsigned builds, no auto-update, WebView2 and WebKitGTK are required on Windows and Linux (phase 6).
