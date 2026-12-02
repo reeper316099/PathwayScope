@@ -52,12 +52,12 @@ Pure computation in Go is not uniformly faster than Node's V8 for this app's sma
 - `go vet` and `go test -race` on `./internal/...` and `./cmd/...`: all 20 Go packages with tests pass (run again after the removal).
 - Unit tests: 251 passed (16 files). Lint and the Prettier check pass.
 - Hermetic web end-to-end tests: 15 passed. Desktop page end-to-end tests: 22 passed (11 in Chromium, 11 in WebKit). All headless; no window opened.
+- GitHub Actions on the cutover commit: CI passed, and a manual Release run passed on all three systems.
 - The page and the e2e server rebuild with `go run ./tools/prepare` and `go build`, without Electron.
 
 ## NOT verified or not done
 
-- The GitHub Actions run for this commit had not been checked when this report was written (see the commit's CI status).
-- **The renamed `release.yml` has never run for a tag.** The last manual run was before the rename. The next run should be a manual dispatch (publishes nothing) before any `v*` tag is pushed.
+- **The renamed `release.yml` has never run for a tag.** It did run by hand after the rename (macOS, Windows and Linux builds passed, `publish` skipped as designed, nothing released), so only the tag-triggered publish step is untested.
 - No release or tag was created. The next release version is for you to pick; `CHANGELOG.md` has an Unreleased section.
 - Still never done by a person: opening the macOS, Windows and Linux builds and checking menu items and shortcuts, Save/Open dialogs, and window-position restore.
 - The recorded test vectors in `go/testdata/vectors` are now frozen: the scripts that recorded them from the JavaScript code were deleted (they needed `electron/`). To re-record you would check out `2ab584b`.
