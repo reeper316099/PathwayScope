@@ -8,7 +8,7 @@ PathwayScope is a pathway explorer for [Reactome](https://reactome.org). It is *
 
 | Form                | Built with                | Network access                                  | Extras                                                         |
 | ------------------- | ------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
-| Website (GitHub Pages) | `vite build --mode web`      | The browser calls the three APIs directly (CORS) | None. Opens on Gene Explorer. No Home page.                    |
+| Website (self-hosted)   | `vite build --mode web`      | The browser calls the three APIs directly (CORS) | None. Opens on Gene Explorer. No Home page.                    |
 | Desktop app (Electron) | `vite build --mode electron` | Only the Electron **main process** calls the APIs | Disk cache, Home library, pinning, folders, native menus/dialogs |
 
 There is no backend, no account and no API key. Everything the app knows comes from three public services:
@@ -51,7 +51,7 @@ The UI is vanilla JavaScript (ES modules) bundled with Vite. There is no UI fram
 | `tests/e2e/`            | Playwright: `web/` (browser), `electron/` (real app), `packaged/` (installed build).                    |
 | `tests/fixtures/`       | Real API responses recorded once, used by hermetic tests.                                               |
 | `scripts/`, `build/`    | Dev launcher, icon generation, the ad-hoc signing `afterPack` hook, installer resources.                |
-| `.github/workflows/`    | `ci.yml`, `pages.yml`, `release.yml`.                                                                   |
+| `.github/workflows/`    | `ci.yml`, `release.yml`.                                                                       |
 | `scratch/`              | Throwaway probe scripts used while verifying APIs. Not part of the product.                             |
 
 ## 3. The renderer
@@ -215,7 +215,6 @@ Notes:
 - `npm run dev` runs the web dev server; `npm run dev:electron` runs the desktop app against it (`:bg` keeps it from stealing focus).
 - `npm run dist` builds installers with electron-builder: macOS (arm64 and x64), Windows (installer and portable), Linux (AppImage and `.deb`). A `afterPack` hook ad-hoc signs the macOS app; the installers are otherwise **unsigned**, which the README explains to users.
 - **ci.yml** (pull requests and pushes): install, lint, format check, unit tests, build, hermetic browser tests.
-- **pages.yml** (push to `main`): builds the web mode and deploys it to GitHub Pages.
 - **release.yml** (push of a tag like `v0.2.0`): checks the tag equals `package.json`'s version, creates a draft release, builds installers on Ubuntu, Windows and macOS, uploads them, adds `SHA256SUMS.txt`, then publishes. Only official `actions/*` actions are used, with minimal token permissions.
 
 Build outside iCloud-synced folders: iCloud adds extended attributes that break ad-hoc signing.

@@ -1,11 +1,10 @@
 # PathwayScope
 
-An interactive pathway explorer built on the [Reactome](https://reactome.org) knowledgebase. Look up a human gene to see every pathway it takes part in, paste a gene list to find which pathways are statistically enriched (with FDR-corrected p-values, charts and a gene-to-pathway network), and browse the full pathway hierarchy with diagrams. It ships three ways from one codebase: a desktop app (Windows, macOS, Linux), a website (GitHub Pages) and source you run with `npm`.
+An interactive pathway explorer built on the [Reactome](https://reactome.org) knowledgebase. Look up a human gene to see every pathway it takes part in, paste a gene list to find which pathways are statistically enriched (with FDR-corrected p-values, charts and a gene-to-pathway network), and browse the full pathway hierarchy with diagrams. It ships three ways from one codebase: a desktop app (Windows, macOS, Linux), a website build you can host yourself (`npm run build:web`) and source you run with `npm`.
 
 > **Educational and research-exploration use only. Not medical advice.** Pathway enrichment is hypothesis-generating, not proof.
 
 - **Download:** [GitHub Releases](https://github.com/reeper316099/PathwayScope/releases) (installers are **unsigned**, see [Unsigned apps](#unsigned-apps-what-you-will-see-and-how-to-open-them))
-- **Live demo:** https://reeper316099.github.io/PathwayScope/
 
 ## Screenshots
 
@@ -44,8 +43,6 @@ This table is updated only with things that were really run. "Built by CI, never
 | macOS x64 `.dmg`                           | yes (cross-built on arm64; also built by CI) | no                                                                                                                                                                                                                           | **built by CI, never launched by us** |
 | Windows x64 installer + portable           | built by CI (v0.1.0)                         | no                                                                                                                                                                                                                           | **built by CI, never launched by us** |
 | Linux x64 AppImage + `.deb`                | built by CI (v0.1.0)                         | no                                                                                                                                                                                                                           | **built by CI, never launched by us** |
-| GitHub Pages site (live)                   | n/a                                          | yes: real TP53 lookup and enrichment run on the deployed site                                                                                                                                                                | **ran and passed**                    |
-| `pages.yml` workflow                       | n/a                                          | ran on GitHub (3 Nov 2026)                                                                                                                                                                                                   | **ran and passed**                    |
 | `ci.yml` workflow                          | n/a                                          | ran on GitHub: lint, format, unit tests, web build and the hermetic end-to-end tests (the first run failed because Reactome's CDN rate-limited the runner during live tests; fixed by running only the hermetic tests in CI) | **ran and passed**                    |
 | `release.yml` workflow                     | n/a                                          | ran on GitHub for tag v0.1.0: built on Ubuntu, Windows and macOS and published 6 installers plus `SHA256SUMS.txt`                                                                                                            | **ran and passed**                    |
 
@@ -157,10 +154,9 @@ PS_PACKAGED_APP="$HOME/pathwayscope-release/mac-arm64/PathwayScope.app/Contents/
 | Workflow      | When                                  | What it does                                                                                                                                                                           |
 | ------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ci.yml`      | every pull request and push to `main` | `npm ci`, lint, format check, unit tests, web build, and the **hermetic** web end-to-end tests (no live services)                                                                      |
-| `pages.yml`   | push to `main`                        | builds the web version and deploys it to GitHub Pages                                                                                                                                  |
 | `release.yml` | push of a tag like `v0.1.0`           | checks the tag matches `package.json`, creates a draft release, builds on Ubuntu, Windows and macOS runners, uploads the installers, adds `SHA256SUMS.txt`, then publishes the release |
 
-Only official `actions/*` actions and the preinstalled GitHub CLI are used, pinned to the current major versions (checkout v7, setup-node v7, upload-artifact v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5; verified against the GitHub API when the workflows were written). The release job uses the built-in `GITHUB_TOKEN` with `contents: write` only for the jobs that upload.
+Only official `actions/*` actions and the preinstalled GitHub CLI are used, pinned to the current major versions (checkout v7, setup-node v7, upload-artifact v7; verified against the GitHub API when the workflows were written). The release job uses the built-in `GITHUB_TOKEN` with `contents: write` only for the jobs that upload.
 
 Release artifacts: `PathwayScope-Setup-<version>-win-x64.exe`, `PathwayScope-Portable-<version>-win-x64.exe`, `PathwayScope-<version>-mac-arm64.dmg`, `PathwayScope-<version>-mac-x64.dmg`, `PathwayScope-<version>-linux-x86_64.AppImage`, `PathwayScope-<version>-linux-amd64.deb`, and `SHA256SUMS.txt`.
 
@@ -168,7 +164,7 @@ Release artifacts: `PathwayScope-Setup-<version>-win-x64.exe`, `PathwayScope-Por
 
 There is nothing to switch on: the workflow files are live as soon as they are on `main`. The release workflow runs **only when you push a tag that starts with `v`**.
 
-1. Make sure `main` is green (the **CI** and **Deploy web version to GitHub Pages** runs on the Actions tab).
+1. Make sure `main` is green (the **CI** run on the Actions tab).
 2. Set the version: `package.json` `"version"` must match the tag without the `v` (tag `v0.1.0` needs version `0.1.0`), otherwise the workflow stops on purpose. Add the notes to `CHANGELOG.md`.
 3. Commit and push to `main`.
 4. Create and push the tag:

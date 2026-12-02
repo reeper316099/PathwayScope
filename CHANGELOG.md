@@ -4,6 +4,10 @@ All notable changes to PathwayScope are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Removed
+
+- The GitHub Pages deployment workflow (`pages.yml`). The website build itself (`npm run build:web`) and its tests are unchanged; it can be hosted anywhere.
+
 ## [0.2.0] - 2026-11-04
 
 ### Added

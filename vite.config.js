@@ -1,4 +1,4 @@
-// Vite config: one codebase, two builds (--mode web for GitHub Pages, --mode electron for the desktop app).
+// Vite config: one codebase, two builds (--mode web for hosting the site yourself, --mode electron for the desktop app).
 import { defineConfig } from 'vite';
 
 // Hosts the browser build may talk to directly (the Electron build talks to nobody: its main process does).
@@ -38,7 +38,7 @@ function cspPlugin(mode) {
 
 export default defineConfig(({ mode }) => ({
   root: 'src',
-  // Relative base works for file:// (Electron) AND for a GitHub Pages project sub-path.
+  // Relative base works for file:// (Electron) AND for hosting under any sub-path.
   base: './',
   publicDir: false,
   plugins: [cspPlugin(mode)],

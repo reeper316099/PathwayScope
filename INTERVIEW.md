@@ -20,7 +20,7 @@ First-person, plain-language notes I can say out loud. Each one has a short vers
 
 ## 5. The CI/CD pipeline
 
-"There are three GitHub Actions workflows. CI runs on every pull request: install, lint, format check, unit tests, build, and the browser end-to-end tests. A Pages workflow deploys the website on every push to main. And a release workflow runs when I push a tag like v0.1.0: it checks the tag matches package.json, creates a draft release, builds installers in parallel on Linux, Windows and macOS runners, uploads them, computes SHA-256 checksums, and publishes. I used only official `actions/*` actions, pinned to major versions that I looked up rather than guessed, and the token has the minimum permissions. One honest caveat: the installers are unsigned because signing certificates cost money, so I documented exactly what users will see and how to open them."
+"There are two GitHub Actions workflows. CI runs on every pull request: install, lint, format check, unit tests, build, and the browser end-to-end tests. And a release workflow runs when I push a tag like v0.1.0: it checks the tag matches package.json, creates a draft release, builds installers in parallel on Linux, Windows and macOS runners, uploads them, computes SHA-256 checksums, and publishes. I used only official `actions/*` actions, pinned to major versions that I looked up rather than guessed, and the token has the minimum permissions. One honest caveat: the installers are unsigned because signing certificates cost money, so I documented exactly what users will see and how to open them."
 
 ## 6. Trade-offs I made
 
