@@ -58,7 +58,7 @@ describe('getJson (browser path)', () => {
   });
 });
 
-describe('getJson (Electron path via window.api)', () => {
+describe('getJson (desktop path via window.api)', () => {
   // Installs a fake preload API on a fake window for the duration of one test.
   const withApi = (fetchJson) => vi.stubGlobal('window', { api: { fetchJson } });
   it('passes options through to the main process and returns cache metadata', async () => {

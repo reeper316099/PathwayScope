@@ -1,13 +1,13 @@
-// Vite config: one codebase, two builds (--mode web for hosting the site yourself, --mode electron for the desktop app).
+// Vite config: the browser build (hosting the site yourself) and the dev server. The desktop app's page is built by Go (go/tools/prepare).
 import { defineConfig } from 'vite';
 
-// Hosts the browser build may talk to directly (the Electron build talks to nobody: its main process does).
+// Hosts the browser build may talk to directly (the desktop app talks to nobody: its Go backend does).
 const WEB_CONNECT =
   "'self' https://reactome.org https://rest.uniprot.org https://eutils.ncbi.nlm.nih.gov";
 
-// Builds the Content-Security-Policy string for a given build mode.
-function cspFor(mode) {
-  const connect = mode === 'electron' ? "'self'" : WEB_CONNECT;
+// Builds the Content-Security-Policy string for the browser build.
+function cspFor() {
+  const connect = WEB_CONNECT;
   return [
     "default-src 'none'",
     "script-src 'self'",
@@ -22,26 +22,26 @@ function cspFor(mode) {
 }
 
 // Vite plugin: injects the CSP <meta> into index.html for production builds only (dev needs Vite's HMR).
-function cspPlugin(mode) {
+function cspPlugin() {
   return {
     name: 'pathwayscope-csp',
     apply: 'build',
     transformIndexHtml: () => [
       {
         tag: 'meta',
-        attrs: { 'http-equiv': 'Content-Security-Policy', content: cspFor(mode) },
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: cspFor() },
         injectTo: 'head-prepend',
       },
     ],
   };
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(() => ({
   root: 'src',
-  // Relative base works for file:// (Electron) AND for hosting under any sub-path.
+  // Relative base works for hosting under any sub-path.
   base: './',
   publicDir: false,
-  plugins: [cspPlugin(mode)],
+  plugins: [cspPlugin()],
   // The single bundle includes Cytoscape, Chart.js and DOMPurify (installed via npm, never a CDN), so it is larger than 500 kB.
   build: {
     outDir: process.env.PS_OUT_DIR ?? '../dist',

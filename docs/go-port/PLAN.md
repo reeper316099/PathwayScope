@@ -1,6 +1,6 @@
 # Go port plan
 
-Goal: replace Electron and Node in the **shipped app** with Go, keep every feature, and measure honestly how much smaller and faster the Go version is. The JavaScript version stays in the repo, working and releasable, until the final phase.
+Goal: replace Electron and Node in the **shipped app** with Go, keep every feature, and measure honestly how much smaller and faster the Go version is. (Phase 7 removed the JavaScript/Electron version; see the phase 7 report.)
 
 ## Decisions (made by the project owner)
 

@@ -1,5 +1,5 @@
 // THE network adapter. Every request in the app goes through getJson(); nothing else may call fetch.
-// In Electron it uses window.api.fetchJson (main process: allowlist, rate limit, disk cache). In a browser it uses fetch().
+// In the desktop app it uses window.api.fetchJson (Go backend: allowlist, rate limit, disk cache). In a browser it uses fetch().
 import { createCache } from './cache.js';
 import { describeRequest } from './describe.js';
 
@@ -35,8 +35,8 @@ export class HttpError extends Error {
   }
 }
 
-// True when running inside the Electron shell (preload exposed window.api).
-export const isElectron = () =>
+// True when running inside the desktop app (the bridge exposed window.api).
+export const isDesktop = () =>
   typeof window !== 'undefined' && typeof window.api?.fetchJson === 'function';
 
 // Small deterministic string hash (FNV-1a) used to put POST bodies into cache keys.
@@ -68,8 +68,8 @@ function abortable(promise, signal) {
   ]);
 }
 
-// Electron path: delegate to the main process and translate its {ok,...} reply.
-async function viaElectron(url, opts) {
+// Desktop path: delegate to the Go backend and translate its {ok,...} reply.
+async function viaDesktop(url, opts) {
   const reply = await abortable(
     window.api.fetchJson(url, {
       method: opts.method,
@@ -97,7 +97,7 @@ async function viaElectron(url, opts) {
   throw new HttpError(kind, reply.error);
 }
 
-// Browser-side politeness: at most a few requests per host in flight, spaced apart (mirrors the Electron main process).
+// Browser-side politeness: at most a few requests per host in flight, spaced apart (mirrors the Go backend).
 export const BROWSER_LIMITS = { gapMs: 120, retryDelayMs: 1500, maxInFlight: 4 };
 const hostState = new Map();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -208,7 +208,7 @@ export function getJsonWithMeta(
     owners,
     label: describeRequest(method, url, body),
   };
-  const pending = isElectron() ? viaElectron(url, opts) : viaBrowser(url, opts);
+  const pending = isDesktop() ? viaDesktop(url, opts) : viaBrowser(url, opts);
   return pending.then(
     (meta) => {
       notify({ type: 'ok', ...meta });

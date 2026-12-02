@@ -8,8 +8,14 @@ All notable changes to PathwayScope are documented here. The format follows [Kee
 
 - Chart.js, Cytoscape and DOMPurify are now vendored in `src/vendor/` (one minified ES module each, with licences) and imported by relative path. The website and desktop builds behave the same; this lets the Go port build the page without Node.
 
+### Changed (desktop app)
+
+- **The desktop app is now a Go program (Wails) instead of Electron.** About 10x to 20x smaller downloads (for example 12.4 MB for the universal macOS dmg against 122.9 MB), about half the memory, same features, same data folder (an existing library is adopted once). Builds are still unsigned.
+- Release tags are now `v*` and the files are named `PathwayScope-<version>-<platform>`.
+
 ### Removed
 
+- The Electron main process, electron-builder and all Electron tests. The last Electron release is v0.2.0.
 - The GitHub Pages deployment workflow (`pages.yml`). The website build itself (`npm run build:web`) and its tests are unchanged; it can be hosted anywhere.
 
 ## [0.2.0] - 2026-11-04

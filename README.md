@@ -33,18 +33,17 @@ The website has no Home page (its storage is small and temporary); it opens on G
 
 ## What has actually been tested (and what has not)
 
-This table is updated only with things that were really run. "Built by CI, never launched by us" means the GitHub Actions build succeeded but nobody has actually started that installer on that operating system yet: please run the manual checklist below.
+This table lists only things that were really run. The desktop app is the Go (Wails) program in `go/`; the old Electron version was removed in the Phase 7 cutover (its last release is v0.2.0, and `docs/go-port/` has the full before-and-after).
 
-| Target                                     | Built locally                                | Run locally                                                                                                                                                                                                                  | Status                                |
-| ------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Web app (Chrome)                           | yes                                          | yes: 46 end-to-end tests (15 need no live data, the rest use live Reactome)                                                                                                                                                  | **ran and passed**                    |
-| macOS arm64 desktop app                    | yes (`.dmg`, ad-hoc signed)                  | yes: packaged app ran a gene search and a 50-gene enrichment                                                                                                                                                                 | **ran and passed**                    |
-| Desktop app via `electron .` (macOS arm64) | n/a                                          | yes: 20 end-to-end tests (Home/library, security, IPC, persistence, offline)                                                                                                                                                 | **ran and passed**                    |
-| macOS x64 `.dmg`                           | yes (cross-built on arm64; also built by CI) | no                                                                                                                                                                                                                           | **built by CI, never launched by us** |
-| Windows x64 installer + portable           | built by CI (v0.1.0)                         | no                                                                                                                                                                                                                           | **built by CI, never launched by us** |
-| Linux x64 AppImage + `.deb`                | built by CI (v0.1.0)                         | no                                                                                                                                                                                                                           | **built by CI, never launched by us** |
-| `ci.yml` workflow                          | n/a                                          | ran on GitHub: lint, format, unit tests, web build and the hermetic end-to-end tests (the first run failed because Reactome's CDN rate-limited the runner during live tests; fixed by running only the hermetic tests in CI) | **ran and passed**                    |
-| `release.yml` workflow                     | n/a                                          | ran on GitHub for tag v0.1.0: built on Ubuntu, Windows and macOS and published 6 installers plus `SHA256SUMS.txt`                                                                                                            | **ran and passed**                    |
+| Target                                 | Built                  | Run                                                                                                                                        |
+| -------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web app (Chrome)                       | yes                    | yes: 15 hermetic end-to-end tests in CI (the rest use live Reactome and are run by hand)                                                   |
+| Desktop page + Go backend, headless    | yes                    | yes: 22 end-to-end tests (11 in Chromium, 11 in WebKit) against recorded real API responses, plus the Go test suite with the race detector |
+| macOS universal `.dmg` (ad-hoc signed) | yes, by CI and locally | a person ran the Phase 4 build once and it fetched live data; the packaged release build itself was not opened                             |
+| Windows installer + portable zip       | yes, by CI             | a CI smoke test only (the page reached the Go backend); nobody has used it                                                                 |
+| Linux `.tar.gz` and `.deb`             | yes, by CI             | a CI smoke test under a virtual display only; nobody has used it                                                                           |
+| `ci.yml` and `release.yml`             | n/a                    | `ci.yml` runs on every push; `release.yml` was run by hand once (nothing published) and has not yet run for a tag                          |
+| Native menu, Save/Open dialogs         | n/a                    | not checked by a person yet (see the manual checklist)                                                                                     |
 
 ## How it works
 
@@ -54,10 +53,10 @@ This table is updated only with things that were really run. "Built by CI, never
                     │                     └──────────────┬───────────────────┘                        │
                     │                         core/http.js  getJson(url, {method, body, ttl})         │
                     └──────────────┬─────────────────────┴───────────────────────┬────────────────────┘
-                     in Electron   │                                             │   in a browser (web)
+                     in the app    │                                             │   in a browser (web)
                                    ▼                                             ▼
-        window.api.fetchJson ──IPC──► main process                       fetch() + throttle + retry
-        (contextBridge, 9 functions)   host allowlist · https only        (needs the API to allow CORS)
+        window.api.fetchJson ──bridge─► Go backend                        fetch() + throttle + retry
+        (bridge, 9 functions)         host allowlist · https only        (needs the API to allow CORS)
                                        GET/POST only · size caps
                                        per-host rate limit · disk cache
                                                 │
@@ -110,76 +109,50 @@ The table always shows both columns: `p-value (hypergeometric, uncorrected)` and
 
 ## Run it
 
-Requires Node.js 22.12 or newer.
+The desktop app needs Go 1.27 and [Wails](https://wails.io) v2 (no Node). The website and the tests use Node 22.12 or newer.
 
 ```bash
-npm ci
-npm run dev               # web version at http://localhost:5173
-npm run dev:electron      # desktop app against the dev server
-npm run dev:electron:bg   # same, but the window does not steal focus
+cd go && go run ./tools/prepare      # build the page into go/frontend/dist (no Node involved)
+cd go && wails dev -tags webkit2_41  # run the desktop app (opens a window; drop the tag on macOS and Windows)
+npm ci && npm run dev                # the web version at http://localhost:5173
 ```
 
 ## Test
 
 ```bash
-npm test                                   # unit tests (Vitest)
-npm run test:coverage                      # with coverage of src/core
-PW_CHANNEL=chrome npm run test:e2e         # end-to-end: web + Electron (uses your installed Chrome)
-npm run test:e2e:web                       # all web tests (needs Playwright's Chromium: npx playwright install chromium)
-npm run test:e2e:web:hermetic              # only the tests that need no live data (what CI runs)
-npm run test:e2e:web:live                  # only the tests that call the live services
+cd go && go test -race ./internal/... ./cmd/...   # Go tests (no network, no window)
+npm test                                          # unit tests of the page code (Vitest)
+npm run test:e2e:web:hermetic                     # web end-to-end tests that need no live data (what CI runs)
+npm run test:e2e:web:live                         # web tests that call the live services (run by hand)
+cd go && go build -o build/e2eserver ./cmd/e2eserver && cd .. && PW_SKIP_WEBSERVER=1 npx playwright test --project=go --project=go-webkit   # desktop page, headless
 npm run lint && npx prettier --check .
 ```
 
-Most end-to-end tests call the live public Reactome, UniProt and NCBI services. Those can rate-limit (HTTP 429, which a browser reports as a CORS error), so Playwright retries failed tests twice and reports retried tests as "flaky". If a run flakes, wait a minute and run again. Tests tagged `@hermetic` need no live data (the release-info call is answered from a saved real response); `PW_BLOCK_LIVE=1` makes the live services unreachable to prove it.
+Tests never open an app window. Most live web tests call the public Reactome, UniProt and NCBI services; those can rate-limit (HTTP 429, which a browser reports as a CORS error).
 
 ## Build installers
 
-```bash
-npm run dist       # installers for the OS you are on, into ./release
-npm run dist:dir   # just the unpacked app (faster)
-```
-
-> **macOS tip:** if your project folder is inside iCloud Drive (for example `~/Desktop` or `~/Documents`), `codesign` fails with "resource fork, Finder information, or similar detritus not allowed", because iCloud adds attributes to folders. Build outside it:
-> `npm run dist -- --config.directories.output="$HOME/pathwayscope-release"`
-
-To run the end-to-end test against the packaged app:
-
-```bash
-PS_PACKAGED_APP="$HOME/pathwayscope-release/mac-arm64/PathwayScope.app/Contents/MacOS/PathwayScope" npm run test:e2e:packaged
-```
+See [`go/README.md`](go/README.md): `wails build`, then `go/scripts/package-macos.sh` / `package-linux.sh` (Windows uses NSIS). The release workflow does all of it on all three systems.
 
 ## Releases and automation (GitHub Actions)
 
-| Workflow      | When                                  | What it does                                                                                                                                                                           |
-| ------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`      | every pull request and push to `main` | `npm ci`, lint, format check, unit tests, web build, and the **hermetic** web end-to-end tests (no live services)                                                                      |
-| `release.yml` | push of a tag like `v0.1.0`           | checks the tag matches `package.json`, creates a draft release, builds on Ubuntu, Windows and macOS runners, uploads the installers, adds `SHA256SUMS.txt`, then publishes the release |
+| Workflow      | When                                  | What it does                                                                                                                                  |
+| ------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`      | every pull request and push to `main` | lint, format check, unit tests, web build, hermetic web tests; Go format, vet, race-detector tests; the desktop page's headless tests         |
+| `release.yml` | a tag like `v0.3.0`, or run by hand   | builds on macOS, Windows and Linux, packages, runs a smoke test, uploads the files; for a tag it also creates a release with `SHA256SUMS.txt` |
 
-Only official `actions/*` actions and the preinstalled GitHub CLI are used, pinned to the current major versions (checkout v7, setup-node v7, upload-artifact v7; verified against the GitHub API when the workflows were written). The release job uses the built-in `GITHUB_TOKEN` with `contents: write` only for the jobs that upload.
-
-Release artifacts: `PathwayScope-Setup-<version>-win-x64.exe`, `PathwayScope-Portable-<version>-win-x64.exe`, `PathwayScope-<version>-mac-arm64.dmg`, `PathwayScope-<version>-mac-x64.dmg`, `PathwayScope-<version>-linux-x86_64.AppImage`, `PathwayScope-<version>-linux-amd64.deb`, and `SHA256SUMS.txt`.
+Release files: `PathwayScope-<version>-mac-universal.dmg`, `-win-x64-setup.exe`, `-win-x64-portable.zip`, `-linux-amd64.tar.gz`, `-linux-amd64.deb`, plus `SHA256SUMS.txt`. A manual run (Actions, Release, Run workflow) builds everything and keeps the files as private workflow artifacts without publishing.
 
 ### Cutting a release
 
-There is nothing to switch on: the workflow files are live as soon as they are on `main`. The release workflow runs **only when you push a tag that starts with `v`**.
-
-1. Make sure `main` is green (the **CI** run on the Actions tab).
-2. Set the version: `package.json` `"version"` must match the tag without the `v` (tag `v0.1.0` needs version `0.1.0`), otherwise the workflow stops on purpose. Add the notes to `CHANGELOG.md`.
-3. Commit and push to `main`.
-4. Create and push the tag:
+1. Make sure `main` is green.
+2. Add the notes to `CHANGELOG.md` and commit.
+3. Tag and push (the version comes from the tag):
    ```bash
-   git tag -a v0.1.0 -m "PathwayScope 0.1.0"
-   git push origin v0.1.0
+   git tag -a v0.3.0 -m "PathwayScope 0.3.0"
+   git push origin v0.3.0
    ```
-5. Watch it: Actions tab → **Release**, or `gh run watch`. It creates a draft release, builds on Ubuntu, Windows and macOS (about 10-20 minutes), uploads the installers, adds `SHA256SUMS.txt`, then publishes the release.
-6. Find the installers on the repository's **Releases** page (or `gh release view v0.1.0`).
-7. If a build fails, fix it, then delete the tag and the draft release and tag again:
-   ```bash
-   gh release delete v0.1.0 --yes
-   git push --delete origin v0.1.0
-   git tag -d v0.1.0
-   ```
+4. Watch Actions, then check the Releases page.
 
 ## Unsigned apps: what you will see and how to open them
 
@@ -195,7 +168,7 @@ The installers are **not code-signed and not notarized** (that needs paid develo
 
 (The exact wording depends on your macOS version. These steps were not tested on a downloaded copy.)
 
-**Linux:** make the AppImage executable (`chmod +x PathwayScope-*.AppImage`) and run it, or install the `.deb` with `sudo apt install ./PathwayScope-*.deb`. On Ubuntu 22.04 and newer the AppImage may need `sudo apt install libfuse2`. On Ubuntu 24.04 and newer, AppArmor can block Electron's sandbox for AppImages; the `.deb` sets up the sandbox helper itself. (Linux builds are untested locally.)
+**Linux:** unpack the `.tar.gz` and run `PathwayScope`, or install the `.deb` with `sudo apt install ./PathwayScope-*.deb`. The app needs the system web view (WebKitGTK 4.1, package `libwebkit2gtk-4.1-0`) and GTK 3.
 
 ## Manual checklist after a release
 
@@ -211,9 +184,9 @@ Things automated tests cannot do (native dialogs, real keystrokes, other operati
 
 ## Security notes
 
-- Electron windows use `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, a strict Content-Security-Policy (`default-src 'none'`, scripts and styles only from the app itself, no `eval`, no inline scripts), no remote code, denied permission requests, blocked navigation and blocked new windows.
-- The page can call exactly nine functions (`fetchJson`, `saveFile`, `openExternal`, `getAppInfo`, `listCache`, `deleteCacheEntry`, `removeCacheOwner`, `setCachePinned`, `onMenuAction`). All arguments are validated again in the main process.
-- Network access: the main process only talks to `reactome.org`, `rest.uniprot.org` and `eutils.ncbi.nlm.nih.gov` over https, GET and POST only (POST only to the Analysis Service), with size caps, timeouts, rate limiting and redirect re-checking. Links open in your browser only for an allowlist of hosts.
+- The page runs in the system web view (WKWebView, WebView2 or WebKitGTK) with a strict Content-Security-Policy (`default-src 'none'`, scripts and styles only from the app itself, no `eval`, no inline scripts, `connect-src 'self'`), no remote code, blocked navigation and no way to open new windows. The policy is defined once in Go (`go/internal/desktop/csp.go`) and tested.
+- The page can call exactly nine functions (`fetchJson`, `saveFile`, `openExternal`, `getAppInfo`, `listCache`, `deleteCacheEntry`, `removeCacheOwner`, `setCachePinned`, `onMenuAction`). All arguments are validated again in the Go backend; a test pins the backend to exactly eight callable methods.
+- Network access: the Go backend only talks to `reactome.org`, `rest.uniprot.org` and `eutils.ncbi.nlm.nih.gov` over https, GET and POST only (POST only to the Analysis Service), with size caps, timeouts, rate limiting and redirect re-checking. Links open in your browser only for an allowlist of hosts.
 - Reactome's diagrams are SVG; they are sanitized (DOMPurify plus extra rules: no scripts, no foreign content, only embedded PNG data URLs) before being inlined.
 - Your data stays on your device (see **Settings → Stored data** in the app, or File → Manage Stored Data). Gene symbols and lists you enter are sent to the public Reactome, UniProt and NCBI services to look them up, and nowhere else.
 
@@ -226,7 +199,7 @@ PathwayScope's own code is MIT-licensed ([LICENSE](LICENSE)). The data it displa
 - **NCBI / ClinVar**: NCBI's policies (https://www.ncbi.nlm.nih.gov/home/about/policies/, read on 3 Nov 2026) say information created by or for the US government is public domain and ask for acknowledgment; some contributed material may carry other terms. ClinVar's own data-use page was not reachable for automated checking (it sits behind a CAPTCHA), so **please read it yourself before redistributing ClinVar data**. Cite: Landrum MJ, et al. **ClinVar: improving access to variant interpretations and supporting evidence.** _Nucleic Acids Res._ 2018;46(D1):D1062-D1067. doi:[10.1093/nar/gkx1153](https://doi.org/10.1093/nar/gkx1153) (publication details checked against Crossref; ClinVar's recommended citation was not checked on its own page).
 - **AlphaFold DB** and **gnomAD**: linked only, no data is used or stored. See their sites for terms.
 
-Third-party software bundled into the app (licenses read from the installed packages): [Electron](https://www.electronjs.org) (MIT), [Cytoscape.js](https://js.cytoscape.org) (MIT; Franz M, et al. _Cytoscape.js 2023 update._ _Bioinformatics_ 2023;39(1). doi:[10.1093/bioinformatics/btad031](https://doi.org/10.1093/bioinformatics/btad031)), [Chart.js](https://www.chartjs.org) (MIT), [DOMPurify](https://github.com/cure53/DOMPurify) (MPL-2.0 OR Apache-2.0), [Vite](https://vite.dev) (MIT, build tool). The app icon and name are original; this project is not affiliated with or endorsed by Reactome, and does not use Reactome's logo or branding.
+Third-party software bundled into the app (licenses read from the installed packages): [Wails](https://wails.io) (MIT), [Go](https://go.dev) (BSD-3-Clause), [Cytoscape.js](https://js.cytoscape.org) (MIT; Franz M, et al. _Cytoscape.js 2023 update._ _Bioinformatics_ 2023;39(1). doi:[10.1093/bioinformatics/btad031](https://doi.org/10.1093/bioinformatics/btad031)), [Chart.js](https://www.chartjs.org) (MIT), [DOMPurify](https://github.com/cure53/DOMPurify) (MPL-2.0 OR Apache-2.0), [Vite](https://vite.dev) (MIT, build tool). The app icon and name are original; this project is not affiliated with or endorsed by Reactome, and does not use Reactome's logo or branding.
 
 ## Roadmap: five stretch features, ranked by impact versus effort
 
@@ -234,7 +207,7 @@ Third-party software bundled into the app (licenses read from the installed pack
 | --- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------- |
 | 1   | **Share gene links with VariantScope** (open `#/explorer/<gene>` deep links, and link out from VariantScope into this app) | medium                                | **low**     | The router already supports `#/explorer/<gene>`; this is mostly a link contract between the two projects. |
 | 2   | **Compare two gene lists side by side** (shared and unique enriched pathways)                                              | **high**                              | medium      | All the data shapes already exist; needs a second session slot and an overlap view.                       |
-| 3   | **Code signing, notarization and auto-update** (`electron-updater`)                                                        | **high** (removes the scary warnings) | medium-high | Needs an Apple Developer account and a Windows signing certificate; CI already builds everything.         |
+| 3   | **Code signing, notarization and auto-update** (Go app)                                                                    | **high** (removes the scary warnings) | medium-high | Needs an Apple Developer account and a Windows signing certificate; CI already builds everything.         |
 | 4   | **Expression fold-changes (GSEA-style)**: upload a gene + value table                                                      | **high**                              | high        | Reactome's Analysis Service also accepts expression data; needs a new input format and result view.       |
 | 5   | **Species switching** (mouse, rat, ... via Reactome projection)                                                            | medium                                | medium      | The API already supports it; the UI and the human-only wording need to change.                            |
 

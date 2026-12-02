@@ -1,6 +1,6 @@
 # PathwayScope architecture
 
-This document explains how PathwayScope is put together and why. It describes the code as it is in version 0.2.0. For usage see the [README](../README.md); for release history see the [CHANGELOG](../CHANGELOG.md).
+This document explains how PathwayScope is put together and why. It describes the code after the Go cutover (Phase 7): the desktop app is a Go program using the Wails framework, and the Electron version (last released as v0.2.0) is gone. The page code in `src/` is shared with the website. For usage see the [README](../README.md); for release history see the [CHANGELOG](../CHANGELOG.md).
 
 ## 1. The big picture
 
@@ -9,7 +9,7 @@ PathwayScope is a pathway explorer for [Reactome](https://reactome.org). It is *
 | Form                | Built with                | Network access                                  | Extras                                                         |
 | ------------------- | ------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
 | Website (self-hosted)   | `vite build --mode web`      | The browser calls the three APIs directly (CORS) | None. Opens on Gene Explorer. No Home page.                    |
-| Desktop app (Electron) | `vite build --mode electron` | Only the Electron **main process** calls the APIs | Disk cache, Home library, pinning, folders, native menus/dialogs |
+| Desktop app (Go + Wails) | `go run ./tools/prepare`, then `wails build` | Only the Go **backend** calls the APIs | Disk cache, Home library, pinning, folders, native menus/dialogs |
 
 There is no backend, no account and no API key. Everything the app knows comes from three public services:
 
@@ -25,11 +25,11 @@ The UI is vanilla JavaScript (ES modules) bundled with Vite. There is no UI fram
 │        │                                              │                                  │
 │        └────────────── getJson() (src/core/http.js) ──┘                                  │
 │                          │                                                               │
-│            web build: fetch()          Electron build: window.api.fetchJson()            │
+│            web build: fetch()          desktop build: window.api.fetchJson()            │
 └──────────────────────────┼───────────────────────────────┬──────────────────────────────┘
-                           │                               │ contextBridge (preload.cjs)
+                           │                               │ bridge (go/frontend/bridge.js)
                     public APIs (CORS)                     ▼
-                                          ┌──────────── Main process (electron/*) ────────────┐
+                                          ┌──────────── Go backend (go/internal/*)  ────────────┐
                                           │ validate → allowlist → rate limit → disk cache →  │
                                           │ https fetch → size cap → store (with owners)      │
                                           └──────────────────────┬────────────────────────────┘
@@ -46,11 +46,11 @@ The UI is vanilla JavaScript (ES modules) bundled with Vite. There is no UI fram
 | `src/main.js`           | Boot: mode routing (hash router), shared `ctx`, menu actions, theme.                                    |
 | `src/index.html`        | The single page. Tabs, view containers, hidden desktop-only items.                                      |
 | `src/styles/`           | `tokens.css` (design variables), `base.css`, `components.css`. No inline styles anywhere.               |
-| `electron/`             | Main process: window, menu, IPC, validation, allowlist, rate limiting, disk cache, window state.        |
-| `tests/unit/`           | Vitest. One file per core module plus the Electron validators and cache.                                |
-| `tests/e2e/`            | Playwright: `web/` (browser), `electron/` (real app), `packaged/` (installed build).                    |
+| `go/`                   | The desktop app: window and menu (`main.go`, `menu.go`), backend (`internal/desktop`, `validate`, `allowlist`, `fetch`, `diskcache`, `windowstate`), page builder (`tools/prepare`), packaging. |
+| `tests/unit/`           | Vitest. One file per core module of the page.                                |
+| `tests/e2e/`            | Playwright: `web/` (browser) and `go/` (the desktop page against the Go backend, headless, Chromium and WebKit).                    |
 | `tests/fixtures/`       | Real API responses recorded once, used by hermetic tests.                                               |
-| `scripts/`, `build/`    | Dev launcher, icon generation, the ad-hoc signing `afterPack` hook, installer resources.                |
+| `scripts/`, `build/`    | `vendor-libs.mjs` (refreshes `src/vendor/`) and the icon source `build/icon.svg`.                       |
 | `.github/workflows/`    | `ci.yml`, `release.yml`.                                                                       |
 | `scratch/`              | Throwaway probe scripts used while verifying APIs. Not part of the product.                             |
 
@@ -58,7 +58,7 @@ The UI is vanilla JavaScript (ES modules) bundled with Vite. There is no UI fram
 
 ### 3.1 Modes and routing
 
-The app has up to four views, chosen by the URL hash (`#/home`, `#/gene`, `#/enrichment`, `#/browser`, `#/settings`). `src/main.js` builds the mode list at boot: `home` is included only when `isElectron()` is true, and the default mode is the first entry. That is how the desktop app opens on Home while the website opens on Gene Explorer. Home-related elements in `index.html` carry `data-desktop-only hidden` and are revealed at boot on desktop.
+The app has up to four views, chosen by the URL hash (`#/home`, `#/gene`, `#/enrichment`, `#/browser`, `#/settings`). `src/main.js` builds the mode list at boot: `home` is included only when `isDesktop()` is true, and the default mode is the first entry. That is how the desktop app opens on Home while the website opens on Gene Explorer. Home-related elements in `index.html` carry `data-desktop-only hidden` and are revealed at boot on desktop.
 
 Views never import each other. They talk through a shared `ctx` object created in `main.js`, which offers navigation (`go`), opening a pathway or an analysis (`openPathway`, `openAnalysis`), the library's owner ids (`contextOwners`), and dialogs.
 
@@ -90,55 +90,55 @@ Shared by all three: `pathwayDetail.js` (drawer with summary, participants, refe
 
 **Nothing in the app calls `fetch` except `src/core/http.js`.** Every API client (`reactomeContent.js`, `reactomeAnalysis.js`, `geneInfo.js`, `hierarchy.js`) goes through `getJson()` / `getJsonWithMeta()`. This single choke point is what makes the rest of the design work:
 
-- **Two transports behind one interface.** In Electron it calls `window.api.fetchJson`. In a browser it calls `fetch()` with a per-host throttle and one retry for GET requests.
+- **Two transports behind one interface.** In the desktop app it calls `window.api.fetchJson`. In a browser it calls `fetch()` with a per-host throttle and one retry for GET requests.
 - **Typed errors.** `HttpError.kind` is one of `network | timeout | http | blocked | aborted`, so the UI can show a useful message instead of a stack trace.
 - **In-memory cache** (`cache.js`) with TTLs: content 7 days, analyses 24 hours, release info 24 hours. It can fall back to a stale entry when the network fails, and tells the UI so (the offline banner listens through `onRequestMeta`).
 - **Ownership tags.** Callers pass `owners: ['gene:TP53']` so the desktop disk cache knows which library item caused a response (see section 6).
 
 Reactome sits behind Cloudflare. When it rate-limits (HTTP 429) a browser reports a CORS failure, not a status code. The browser transport therefore throttles and retries, and the error message says rate limiting is possible.
 
-## 5. The Electron main process
+## 5. The Go backend
 
 ### 5.1 Process and window security
 
-The window is created with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`, `webviewTag: false`. All permission requests are denied. `setWindowOpenHandler` and `will-navigate` stop the page from opening windows or navigating away; external links go through `openExternal`, which only opens hosts in `LINK_HOSTS`.
+The page runs in the system web view (WKWebView, WebView2 or WebKitGTK) inside a Wails window. `go/frontend/bridge.js` stops it from navigating away or opening windows; external links go through `openExternal`, which only opens hosts in the link allowlist (`go/internal/allowlist`).
 
-The production page carries a strict CSP `<meta>` injected by a Vite plugin: `default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self'` (the desktop renderer talks to **nobody**; only the main process does). The web build adds the three API hosts to `connect-src`. Dev mode applies a looser header because Vite's hot reload needs it.
+The page carries a strict CSP `<meta>` added by `go/tools/prepare`, from the one definition in `go/internal/desktop/csp.go`: `default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self'` (the desktop page talks to **nobody**; only the Go backend does). The web build (`vite.config.js`) adds the three API hosts to `connect-src`.
 
-### 5.2 The preload bridge
+### 5.2 The bridge
 
-`preload.cjs` is CommonJS because sandboxed preloads cannot be ES modules. It exposes exactly **nine functions** on `window.api`, and a test pins that list so it cannot grow by accident:
+The page can call one Go object (`Bridge`, `go/internal/desktop/bridge.go`) with exactly **eight methods**, and a reflection test pins that list. `go/frontend/bridge.js` wraps them into a frozen `window.api` with **nine functions** (the ninth is the menu subscription):
 
-| Function                          | Purpose                                                              |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `fetchJson(url, options)`         | The only network path. Options are whitelisted field by field.        |
-| `saveFile(request)`               | Native "Save as" dialog, then the main process writes the file.       |
-| `openExternal(url)`               | Open an allowlisted https link in the system browser.                 |
-| `getAppInfo()`                    | Name, version, platform for the About dialog.                         |
-| `listCache()`                     | Cached entries with owners, sizes, and which owners are pinned.       |
-| `deleteCacheEntry(key)`           | Delete one entry, or everything with the key `all`.                   |
-| `removeCacheOwner(owner)`         | Remove one library item's data (shared data stays).                   |
-| `setCachePinned(owner, pinned)`   | Pin or unpin an item's data.                                          |
-| `onMenuAction(callback)`          | One-way subscription to native menu actions.                          |
+| Function                        | Purpose                                                         |
+| ------------------------------- | --------------------------------------------------------------- |
+| `fetchJson(url, options)`       | The only network path. Options are whitelisted field by field.  |
+| `saveFile(request)`             | Native "Save as" dialog, then Go writes the file.               |
+| `openExternal(url)`             | Open an allowlisted https link in the system browser.           |
+| `getAppInfo()`                  | Name, version, platform for the About dialog.                   |
+| `listCache()`                   | Cached entries with owners, sizes, and which owners are pinned. |
+| `deleteCacheEntry(key)`         | Delete one entry, or everything with the key `all`.             |
+| `removeCacheOwner(owner)`       | Remove one library item's data (shared data stays).             |
+| `setCachePinned(owner, pinned)` | Pin or unpin an item's data.                                    |
+| `onMenuAction(callback)`        | One-way subscription to native menu actions.                    |
 
-The preload checks argument types early; the main process re-validates everything anyway, because the renderer is never trusted.
+Go re-validates every argument, because the page is never trusted.
 
 ### 5.3 The request pipeline
 
-For each `fetchJson` call, `ipc.js` → `validate.js` → `remoteFetch.js` do the following in order:
+For each `fetchJson` call, `internal/desktop` → `internal/validate` → `internal/fetch` do the following in order:
 
-1. **Validate** (`validate.js`): https only, no credentials in the URL, no custom port, bounded URL length, host in `FETCH_HOSTS`, method GET or POST only, only `accept` and `content-type` headers, POST only to the Analysis Service prefix with a body under 1 MB, timeout clamped, owners filtered to the `gene|pathway|analysis` pattern (max 8).
-2. **Cache lookup** (`diskCache.js`): the key is a SHA-256 of method + URL + a hash of the POST body. A fresh hit is returned immediately. A **pinned** entry is returned regardless of age.
+1. **Validate** (`internal/validate`): https only, no credentials in the URL, no custom port, bounded URL length, host in `FETCH_HOSTS`, method GET or POST only, only `accept` and `content-type` headers, POST only to the Analysis Service prefix with a body under 1 MB, timeout clamped, owners filtered to the `gene|pathway|analysis` pattern (max 8).
+2. **Cache lookup** (`internal/diskcache`): the key is a SHA-256 of method + URL + a hash of the POST body. A fresh hit is returned immediately. A **pinned** entry is returned regardless of age.
 3. **Rate limit**: a minimum gap per host (`MIN_INTERVAL_MS`: Reactome 150 ms, UniProt 100 ms, NCBI 350 ms, which respects NCBI's three requests per second without a key).
 4. **Fetch** with a timeout. Redirects are followed manually and each hop is re-checked against the allowlist. Response size is capped at 25 MB.
 5. **Store** the body and its metadata (including owners) to disk.
 6. **Fallback**: if the network fails and an older copy exists, serve it marked as stale rather than failing.
 
-Every limit is in one file, `allowlist.js`, so it can be audited at a glance.
+Every limit is in one file, `internal/allowlist`, so it can be audited at a glance.
 
 ### 5.4 The disk cache
 
-`DiskCache` stores one JSON file per request in `<userData>/pathwayscope-data-cache/`, plus a small metadata file next to each body (label, kind, size, timestamps, owners). Pins are kept in `pins.state` in the same folder. "Delete everything" clears entries but intentionally leaves `pins.state` alone, so the renderer unpins explicitly first.
+The disk cache (`internal/diskcache`) stores one JSON file per request in the user data folder's `pathwayscope-data-cache/`, plus a small metadata file next to each body (label, kind, size, timestamps, owners). Pins are kept in `pins.state` in the same folder. "Delete everything" clears entries but intentionally leaves `pins.state` alone, so the renderer unpins explicitly first.
 
 Writes merge owners: if two items cause the same response, both are recorded, and the file is deleted only when the last owner is removed (`removeOwner` returns `{ removed, freedBytes }`).
 
@@ -166,7 +166,7 @@ Rules that follow from this:
 
 - **Items**: `{ id, type, key, label, aliases }`, with `id` equal to the owner id.
 - **Folders**: nested up to 8 levels deep, up to 500 total, names unique among siblings (case-insensitive), cycle checks on move. Folders hold **references** to items, so an item can be in several folders. Deleting a folder never deletes its items.
-- **Pins**: a set of owner ids, mirrored to the main process so the disk cache honors them.
+- **Pins**: a set of owner ids, mirrored to the Go backend so the disk cache honors them.
 - **Sessions**: `syncSessions` adds an item for each saved analysis session and never overwrites existing items. `importHistory` converts old history entries once.
 - `parseLibrary` validates anything read back from storage, so corrupt data degrades to an empty library instead of a crash.
 
@@ -184,7 +184,7 @@ Looking up **TP53** in Gene Explorer on desktop:
 
 1. `geneExplorer.js` calls the Reactome client with `owners: ['gene:TP53']`.
 2. `getJson` → `window.api.fetchJson(url, { owners, label, kind, cacheTtlSeconds })`.
-3. The main process validates, misses the cache, waits for the Reactome rate-limit slot, fetches, and writes `<hash>.json` with `owners: ['gene:TP53']`.
+3. The Go backend validates, misses the cache, waits for the Reactome rate-limit slot, fetches, and writes `<hash>.json` with `owners: ['gene:TP53']`.
 4. Opening a pathway from that gene adds `pathway:R-HSA-…` as a second owner on the shared responses it requests.
 5. `touchLibrary` records the item in the library so it appears on Home.
 6. On Home, `listCache()` returns every entry with its owners; `computeUsage` groups them into per-item sizes; the storage bar and cards render from that.
@@ -198,31 +198,30 @@ Enrichment results must never mislead, so `stats.js` and the table keep these se
 
 | Layer                 | Tool       | What it covers                                                                                             | Needs network |
 | --------------------- | ---------- | ---------------------------------------------------------------------------------------------------------- | ------------- |
-| Unit (`tests/unit`)   | Vitest     | Core logic, validators, disk cache, library model (282 tests)                                              | No            |
+| Unit (`tests/unit`)   | Vitest     | The page's core logic and library model (251 tests)                                                           | No            |
+| Go (`go/internal`)    | `go test -race` | Backend, validators, disk cache, API clients, replayed against output recorded from the old JavaScript code (`go/testdata/vectors`) | No |
 | Web hermetic          | Playwright | Website behavior with live hosts blocked (`@hermetic`, `PW_BLOCK_LIVE=1`), using recorded fixtures         | No            |
 | Web live              | Playwright | Real Reactome/UniProt/NCBI responses                                                                       | Yes           |
-| Electron              | Playwright | The real app: Home, owner tagging, pins, folders, restart persistence. Checks **files on disk** after actions | Reactome for some |
-| Packaged              | Playwright | The installed macOS build launched via `PS_PACKAGED_APP`                                                   | Some          |
+| Desktop page (`tests/e2e/go`) | Playwright | The real page against the real Go backend (`go/cmd/e2eserver`) in headless Chromium and WebKit: Home, owners, pins, folders, security, CSP. Checks **files on disk** | No (recorded responses) |
 
 Notes:
 
 - Fixtures in `tests/fixtures/` are real responses recorded by scripts in `scratch/`, never hand-written.
-- CI runs only the hermetic tests, because Reactome rate-limits shared runner IPs and made live tests flaky. Run live and Electron tests locally, and not back to back.
+- CI runs only the hermetic tests, because Reactome rate-limits shared runner IPs and made live tests flaky. Run the live web tests locally, and not back to back.
 - `PW_CHANNEL=chrome` runs web tests in local Chrome.
 
 ## 10. Build, CI and release
 
-- `npm run dev` runs the web dev server; `npm run dev:electron` runs the desktop app against it (`:bg` keeps it from stealing focus).
-- `npm run dist` builds installers with electron-builder: macOS (arm64 and x64), Windows (installer and portable), Linux (AppImage and `.deb`). A `afterPack` hook ad-hoc signs the macOS app; the installers are otherwise **unsigned**, which the README explains to users.
-- **ci.yml** (pull requests and pushes): install, lint, format check, unit tests, build, hermetic browser tests.
-- **release.yml** (push of a tag like `v0.2.0`): checks the tag equals `package.json`'s version, creates a draft release, builds installers on Ubuntu, Windows and macOS, uploads them, adds `SHA256SUMS.txt`, then publishes. Only official `actions/*` actions are used, with minimal token permissions.
+- `npm run dev` runs the web dev server; `go run ./tools/prepare` then `wails build` (in `go/`) builds the desktop app. Packaging scripts: `go/scripts/package-macos.sh`, `package-linux.sh`; Windows uses NSIS. The files are **unsigned** (macOS ad-hoc only), which the README explains.
+- **ci.yml** (pull requests and pushes): install, lint, format check, unit tests, build, hermetic browser tests, Go format/vet/race tests, and the desktop page's headless tests.
+- **release.yml** (push of a tag like `v0.3.0`, or run by hand): builds, packages and smoke-tests on macOS, Windows and Linux, and for a tag creates a release with `SHA256SUMS.txt`.
 
 Build outside iCloud-synced folders: iCloud adds extended attributes that break ad-hoc signing.
 
 ## 11. Design decisions and trade-offs
 
-- **One adapter, two transports.** Keeping all networking in `http.js` lets the same UI code run in a browser and in Electron, and makes the security story simple to audit.
-- **Renderer has no network in Electron.** The CSP says `connect-src 'self'`. A compromised page can only ask the main process, which enforces the allowlist.
+- **One adapter, two transports.** Keeping all networking in `http.js` lets the same UI code run in a browser and in the desktop app, and makes the security story simple to audit.
+- **The page has no network in the desktop app.** The CSP says `connect-src 'self'`. A compromised page can only ask the Go backend, which enforces the allowlist.
 - **Owners instead of per-feature caches.** Tagging responses with the item that caused them is what lets "delete TP53" free exactly TP53's space. The cost is that callers must pass `owners` explicitly.
 - **Folders hold references.** Multi-folder membership and safe folder deletion fall out of this for free.
 - **Pure model, thin view.** `library.js` has no DOM or storage access, so loops, depth limits, name clashes and corrupt data are all unit-tested.
@@ -270,10 +269,10 @@ subgraph group_transport["Request and storage"]
 end
 
 subgraph group_desktop["Desktop runtime"]
-  node_electron_main["Electron main<br/>[main.js]"]
-  node_ipc["IPC handlers<br/>[ipc.js]"]
-  node_remote_fetch["Remote fetch<br/>[remoteFetch.js]"]
-  node_disk_cache[("Disk cache<br/>[diskCache.js]")]
+  node_app_shell["Go app shell<br/>[main.go]"]
+  node_ipc["Bridge<br/>[bridge.go]"]
+  node_remote_fetch["Fetcher<br/>[fetch.go]"]
+  node_disk_cache[("Disk cache<br/>[diskcache.go]")]
 end
 
 node_user(("User"))
@@ -312,11 +311,11 @@ node_http -->|"fetches"| node_reactome
 node_home -->|"uses manager"| node_data_manager
 node_home -->|"uses state"| node_shared_state
 node_data_manager -->|"reads state"| node_shared_state
-node_electron_main -->|"registers handlers"| node_ipc
-node_electron_main -->|"configures fetch"| node_remote_fetch
+node_app_shell -->|"exposes the bridge"| node_ipc
+node_app_shell -->|"configures fetch"| node_remote_fetch
 node_ipc -->|"dispatches requests"| node_remote_fetch
 node_remote_fetch -->|"uses cache"| node_disk_cache
-node_http -->|"uses IPC transport"| node_electron_main
+node_http -->|"uses the bridge transport"| node_app_shell
 
 click node_app "https://github.com/reeper316099/pathwayscope/blob/main/src/main.js"
 click node_gene_view "https://github.com/reeper316099/pathwayscope/blob/main/src/ui/geneExplorer.js"
@@ -335,10 +334,10 @@ click node_analysis_client "https://github.com/reeper316099/pathwayscope/blob/ma
 click node_statistics "https://github.com/reeper316099/pathwayscope/blob/main/src/core/stats.js"
 click node_http "https://github.com/reeper316099/pathwayscope/blob/main/src/core/http.js"
 click node_cache "https://github.com/reeper316099/pathwayscope/blob/main/src/core/cache.js"
-click node_electron_main "https://github.com/reeper316099/pathwayscope/blob/main/electron/main.js"
-click node_ipc "https://github.com/reeper316099/pathwayscope/blob/main/electron/ipc.js"
-click node_remote_fetch "https://github.com/reeper316099/pathwayscope/blob/main/electron/remoteFetch.js"
-click node_disk_cache "https://github.com/reeper316099/pathwayscope/blob/main/electron/diskCache.js"
+click node_app_shell "https://github.com/reeper316099/pathwayscope/blob/main/go/main.go"
+click node_ipc "https://github.com/reeper316099/pathwayscope/blob/main/go/internal/desktop/bridge.go"
+click node_remote_fetch "https://github.com/reeper316099/pathwayscope/blob/main/go/internal/fetch/fetch.go"
+click node_disk_cache "https://github.com/reeper316099/pathwayscope/blob/main/go/internal/diskcache/diskcache.go"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
 classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
@@ -350,6 +349,6 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_app,node_gene_view,node_enrichment_view,node_gene_list,node_pathway_view,node_pathway_browser,node_diagram_view,node_network_view,node_home,node_data_manager,node_shared_state,node_user toneBlue
 class node_content_client,node_hierarchy,node_analysis_client,node_statistics toneAmber
 class node_http,node_cache toneMint
-class node_electron_main,node_ipc,node_remote_fetch,node_disk_cache toneRose
+class node_app_shell,node_ipc,node_remote_fetch,node_disk_cache toneRose
 class node_reactome toneIndigo
 ```

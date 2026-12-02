@@ -1,6 +1,6 @@
 // Shared panel states (loading skeleton, empty, error with retry), toasts, banner, and the "cached X ago" label.
 import { ageLabel } from '../core/cache.js';
-import { HttpError, isElectron } from '../core/http.js';
+import { HttpError, isDesktop } from '../core/http.js';
 import { h } from './dom.js';
 
 // Shows a short message in the aria-live toast region.
@@ -32,7 +32,7 @@ export function friendlyError(error) {
     if (error.kind === 'timeout')
       return 'The request took too long. Reactome may be busy; please try again.';
     if (error.kind === 'network') {
-      if (isElectron())
+      if (isDesktop())
         return 'Could not reach the data source. Check your internet connection. Anything you opened before is still available from the cache.';
       return navigator.onLine
         ? "This data source can't be reached from the browser. Download the desktop app for full functionality. (If you just made many requests, the service may be briefly rate-limiting you: wait a minute and try again.)"

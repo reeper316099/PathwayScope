@@ -1,4 +1,4 @@
-// Playwright config: "web" project (browser build served by vite preview) and "electron" project (built desktop app).
+// Playwright config: "web" project (browser build served by vite preview), "go" and "go-webkit" (the desktop app's page against its Go backend, headless).
 // Locally use an installed Chrome:  PW_CHANNEL=chrome npm run test:e2e:web   (CI installs Playwright's Chromium instead).
 import { defineConfig } from '@playwright/test';
 
@@ -29,7 +29,6 @@ export default defineConfig({
         launchOptions: { args: blockLive },
       },
     },
-    { name: 'electron', testMatch: /electron\/.*\.spec\.js/ },
     // The Go app: the real page against the real Go backend over HTTP, headless (go/cmd/e2eserver; build it first).
     {
       name: 'go',
@@ -42,9 +41,8 @@ export default defineConfig({
       testMatch: /go\/.*\.spec\.js/,
       use: { browserName: 'webkit', viewport: { width: 1400, height: 900 } },
     },
-    { name: 'packaged', testMatch: /packaged\/.*\.spec\.js/ },
   ],
-  // Skipped with PW_SKIP_WEBSERVER=1 (the Go and Electron projects do not need the website server).
+  // Skipped with PW_SKIP_WEBSERVER=1 (the Go projects do not need the website server).
   webServer: process.env.PW_SKIP_WEBSERVER
     ? undefined
     : {

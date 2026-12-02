@@ -1,6 +1,6 @@
-# PathwayScope in Go (work in progress)
+# PathwayScope desktop app (Go + Wails)
 
-This folder is the Go port of PathwayScope. The JavaScript/Electron app in the repository root keeps working until the port is finished. See [`docs/go-port/PLAN.md`](../docs/go-port/PLAN.md) for the plan and one report per phase in [`docs/go-port/`](../docs/go-port/).
+This folder is the PathwayScope desktop app. It replaced the Electron version in the Phase 7 cutover; the page code it shows is in `../src`. See [`docs/go-port/PLAN.md`](../docs/go-port/PLAN.md) for the plan and one report per phase in [`docs/go-port/`](../docs/go-port/).
 
 ## Status
 
@@ -12,7 +12,7 @@ This folder is the Go port of PathwayScope. The JavaScript/Electron app in the r
 | 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | done: runs in a real window and fetched live data; menu clicks, dialogs, window-position restore and a startup benchmark are not checked yet (see the phase 4 report) |
 | 5 | The page without Node: vendored libraries, native ES modules, a Go prepare step | done |
 | 6 | Packaging: universal macOS dmg, Windows installer and portable zip, Linux tar.gz and deb; GitHub Actions release workflow; one-time library import | done: builds on all three systems in CI, unsigned; only the Linux program was smoke-run by a machine, nobody has opened the Windows or Mac builds (see the phase 6 report) |
-| 7 | cutover | not started |
+| 7 | Cutover: Electron and Node runtime code removed, final comparison | done (see the phase 7 report) |
 
 ## Layout
 

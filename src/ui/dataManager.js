@@ -1,6 +1,6 @@
 // "Manage stored data": see and delete history, saved sessions and cached lookups, one by one or all at once.
 import { ageLabel } from '../core/cache.js';
-import { cache, isElectron } from '../core/http.js';
+import { cache, isDesktop } from '../core/http.js';
 import { toast } from './cards.js';
 import { debounce, h, setChildren } from './dom.js';
 import { emit, libraryStore, store } from './state.js';
@@ -23,10 +23,10 @@ export function formatBytes(bytes) {
   return `${(bytes / 1000 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
-// Where cached lookups live: the disk cache in Electron (via IPC), this browser's storage on the web.
+// Where cached lookups live: the disk cache in the desktop app (via the bridge), this browser's storage on the web.
 const cacheSource = {
   async list() {
-    if (isElectron()) return window.api.listCache();
+    if (isDesktop()) return window.api.listCache();
     const entries = cache.list();
     return {
       ok: true,
@@ -36,7 +36,7 @@ const cacheSource = {
     };
   },
   async remove(key) {
-    if (isElectron()) return window.api.deleteCacheEntry(key);
+    if (isDesktop()) return window.api.deleteCacheEntry(key);
     if (key === 'all') cache.clear();
     else cache.remove(key);
     return { ok: true };
@@ -244,7 +244,7 @@ export function createDataManager(container) {
   // Deletes everything this app stores, then reloads so no deleted data stays on screen.
   async function deleteEverything() {
     // Unpin first (the main process remembers pins) so nothing stays frozen after everything else is gone.
-    if (isElectron()) {
+    if (isDesktop()) {
       for (const item of Object.values(libraryStore.lib.items)) {
         if (item.pinned)
           for (const owner of ownersOf(item)) await window.api.setCachePinned(owner, false);
@@ -314,7 +314,7 @@ export function createDataManager(container) {
     } catch {
       // The section still works for history and sessions.
     }
-    const where = isElectron()
+    const where = isDesktop()
       ? [
           'Stored in the app-data folder',
           cached.folder

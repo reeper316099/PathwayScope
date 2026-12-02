@@ -1,6 +1,6 @@
 // Shared app state: current analysis session, lazy hierarchy, found-gene cache, and a tiny event bus.
 import { safeLocalStorage } from '../core/cache.js';
-import { isElectron } from '../core/http.js';
+import { isDesktop } from '../core/http.js';
 import { createLibraryStore, ownerId, upsertItem } from '../core/library.js';
 import { createStore } from '../core/sessionStore.js';
 import {
@@ -67,7 +67,7 @@ export function setSession(session, { persist = true } = {}) {
 
 // Records (or refreshes) a gene, pathway or analysis in the Library so it shows up on Home. Desktop app only.
 export function touchLibrary({ type, key, label, aliases }) {
-  if (!isElectron()) return null;
+  if (!isDesktop()) return null;
   try {
     const item = upsertItem(libraryStore.lib, { type, key, label, aliases });
     libraryStore.save();

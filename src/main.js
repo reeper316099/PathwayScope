@@ -1,5 +1,5 @@
 // App bootstrap: hash router for the three modes, shared pathway detail drawer, menu/shortcut actions, offline banner.
-import { cache, isElectron, onRequestMeta } from './core/http.js';
+import { cache, isDesktop, onRequestMeta } from './core/http.js';
 import { getDatabaseInfo } from './core/reactomeContent.js';
 import { createEnrichmentView } from './ui/enrichmentView.js';
 import { closeOnOutsideClick } from './ui/dialogs.js';
@@ -16,7 +16,7 @@ import { analysisOwners } from './ui/state.js';
 import { initTheme, toggleTheme } from './ui/theme.js';
 
 // The desktop app has a Home page (your library) and opens on it; the website opens on Gene Explorer.
-const MODES = isElectron()
+const MODES = isDesktop()
   ? ['home', 'explorer', 'enrichment', 'browser', 'settings']
   : ['explorer', 'enrichment', 'browser', 'settings'];
 const DEFAULT_MODE = MODES[0];
@@ -152,7 +152,7 @@ async function handleAction({ action, payload }) {
   else if (action === 'exportCsv') ensureView('enrichment').exportCsv();
 }
 
-// Browser-only keyboard shortcuts (Electron uses the native menu accelerators instead).
+// Browser-only keyboard shortcuts (the desktop app uses the native menu accelerators instead).
 function bindBrowserShortcuts() {
   const map = {
     k: 'focusSearch',
@@ -173,11 +173,11 @@ function bindBrowserShortcuts() {
   });
 }
 
-// Opens link-outs through the allowlisted main-process call in Electron, or normally in a browser tab.
+// Opens link-outs through the allowlisted Go-backend call in the desktop app, or normally in a browser tab.
 function bindExternalLinks() {
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[data-external]');
-    if (!link || !isElectron()) return;
+    if (!link || !isDesktop()) return;
     event.preventDefault();
     window.api.openExternal(link.href);
   });
@@ -196,7 +196,7 @@ function bindBanner() {
     } else if (event.type === 'ok' && !event.fromCache) setBanner(null);
     else if (event.type === 'error' && event.error.kind === 'network') {
       setBanner(
-        isElectron()
+        isDesktop()
           ? 'You appear to be offline. Cached data is shown where available; anything not cached cannot be loaded.'
           : navigator.onLine
             ? "This data source can't be reached from the browser. Download the desktop app for full functionality."
@@ -218,7 +218,7 @@ async function boot() {
   $('about-btn').addEventListener('click', () => handleAction({ action: 'about' }));
   $('data-btn').addEventListener('click', () => go('settings'));
   // Desktop app: show the Home tab, and make the logo lead to Home (on the website it leads to Gene Explorer).
-  if (isElectron()) {
+  if (isDesktop()) {
     document.querySelectorAll('[data-desktop-only]').forEach((el) => {
       el.hidden = false;
     });
@@ -250,11 +250,11 @@ async function boot() {
       ensureView('enrichment').openSessionById(id);
     },
   });
-  if (isElectron()) {
+  if (isDesktop()) {
     window.api.onMenuAction(handleAction);
     const info = await window.api.getAppInfo();
     if (info.ok)
-      aboutInfo = `Version ${info.version} · ${info.runtime ?? `Electron ${info.electron}`} · ${info.platform}`;
+      aboutInfo = `Version ${info.version} · ${info.runtime ?? 'desktop'} · ${info.platform}`;
   } else {
     bindBrowserShortcuts();
     aboutInfo = 'Web version';

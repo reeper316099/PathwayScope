@@ -1,4 +1,4 @@
-// ESLint flat config: browser rules for src/, Node rules for electron/ + scripts/, and a hard ban on eval-style code.
+// ESLint flat config: browser rules for src/, Node rules for scripts/, and a hard ban on eval-style code.
 import js from '@eslint/js';
 import globals from 'globals';
 
@@ -29,17 +29,11 @@ export default [
   { rules: noEval },
   { files: ['src/**/*.js'], languageOptions: { globals: { ...globals.browser } } },
   {
-    files: [
-      'electron/**/*.js',
-      'scripts/**/*.mjs',
-      'vite.config.js',
-      'eslint.config.js',
-      'playwright.config.js',
-    ],
+    files: ['scripts/**/*.mjs', 'vite.config.js', 'eslint.config.js', 'playwright.config.js'],
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ['electron/preload.cjs', 'scripts/**/*.cjs'],
+    files: ['scripts/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
   },
   {

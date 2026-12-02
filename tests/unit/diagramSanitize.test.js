@@ -1,5 +1,5 @@
 // Tests for the SVG sanitizer hook and config. A stub purifier stands in for DOMPurify (which needs a real DOM; the
-// real DOMPurify behaviour on Reactome's actual SVG is verified in the browser/Electron end-to-end tests).
+// real DOMPurify behaviour on Reactome's actual SVG is verified in the browser and desktop end-to-end tests).
 import { describe, expect, it } from 'vitest';
 import { DATA_PNG, sanitizeSvg } from '../../src/core/diagramSanitize.js';
 

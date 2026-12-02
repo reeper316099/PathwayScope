@@ -1,5 +1,5 @@
-// Saving files: a native "Save as" dialog in Electron (via the allowlisted IPC call) or a normal download in the browser.
-import { isElectron } from '../core/http.js';
+// Saving files: a native "Save as" dialog in the desktop app (via the allowlisted bridge call) or a normal download in the browser.
+import { isDesktop } from '../core/http.js';
 import { toast } from './cards.js';
 
 // Saves text (utf8) or binary (base64) content under a suggested name; returns true if saved.
@@ -9,7 +9,7 @@ export async function saveOrDownload({
   encoding = 'utf8',
   mime = 'text/plain',
 }) {
-  if (isElectron()) {
+  if (isDesktop()) {
     const result = await window.api.saveFile({ defaultName, content, encoding });
     if (!result.ok) {
       toast(`Could not save the file: ${result.error}`);

@@ -14,19 +14,19 @@ mkdir -p "$out"
 numeric="${version%%-*}"
 
 # --- tar.gz
-t="$work/PathwayScope-Go-$version-linux-amd64"
+t="$work/PathwayScope-$version-linux-amd64"
 mkdir -p "$t"
 cp "$bin" "$t/PathwayScope"
 cp "$here/../build/linux-pathwayscope.desktop" "$t/pathwayscope.desktop"
 cp "$here/../build/appicon.png" "$t/pathwayscope.png"
 cat > "$t/README.txt" <<TXT
-PathwayScope $version (Go build) for Linux x86-64
+PathwayScope $version for Linux x86-64
 
 Needs GTK 3 and WebKitGTK 4.1 (Debian/Ubuntu: sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0).
 Run ./PathwayScope. Not signed. Data folder: ~/.config/PathwayScope
 TXT
-tar -C "$work" -czf "$out/PathwayScope-Go-$version-linux-amd64.tar.gz" "PathwayScope-Go-$version-linux-amd64"
-echo "wrote $out/PathwayScope-Go-$version-linux-amd64.tar.gz"
+tar -C "$work" -czf "$out/PathwayScope-$version-linux-amd64.tar.gz" "PathwayScope-$version-linux-amd64"
+echo "wrote $out/PathwayScope-$version-linux-amd64.tar.gz"
 
 # --- deb
 d="$work/deb"
@@ -50,5 +50,5 @@ Description: Interactive pathway explorer on the Reactome knowledgebase
  Look up a human gene, run an enrichment analysis on a gene list, and browse the pathway
  hierarchy. Educational and research-exploration use only; not medical advice.
 CTL
-dpkg-deb --root-owner-group --build "$d" "$out/PathwayScope-Go-$version-linux-amd64.deb"
-echo "wrote $out/PathwayScope-Go-$version-linux-amd64.deb"
+dpkg-deb --root-owner-group --build "$d" "$out/PathwayScope-$version-linux-amd64.deb"
+echo "wrote $out/PathwayScope-$version-linux-amd64.deb"

@@ -43,8 +43,8 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # The Go port (see docs/go-port): formatting, vet and tests. The tests compare Go against output recorded from the JavaScript
-  # code (go/testdata/vectors), so they need no network and no Node.
+  # The Go port (see docs/go-port): formatting, vet and tests. The tests compare Go against output recorded from the old JavaScript
+  # code (go/testdata/vectors, frozen at the cutover), so they need no network and no Node.
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 15
