@@ -9,7 +9,8 @@ This folder is the Go port of PathwayScope. The JavaScript/Electron app in the r
 | 1 | Pure logic: stats, gene-list parsing, hierarchy, export and sessions, library model, network, summary, links, describe | done |
 | 2 | Services: request validation, allowlists, rate limiter, disk cache (owners, pins), HTTPS fetcher | done |
 | 3 | API clients: Reactome content and analysis, UniProt, NCBI (`api`, `reactome`, `geneinfo`, `jsonq`) | done |
-| 4 to 7 | Wails shell, no-Node frontend, packaging, cutover | not started |
+| 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | done (window-level behaviour not run yet, see the phase 4 report) |
+| 5 to 7 | no-Node frontend, packaging, cutover | not started |
 
 ## Layout
 
@@ -21,8 +22,11 @@ go/
     stats/ summary/ links/ describe/ genelist/ network/ export/ hierarchy/ library/   (phase 1)
     allowlist/ validate/ diskcache/ fetch/                                         (phase 2)
     api/ reactome/ geneinfo/ jsonq/                                                (phase 3)
+    desktop/ windowstate/ fixturetls/                                              (phase 4: the app's backend)
     testutil/   loads the recorded JavaScript outputs
     bench/      benchmarks that match tools/bench-js.mjs
+  main.go menu.go   the Wails shell (window, native menu, dialogs); frontend/bridge.js gives the page window.api
+  cmd/e2eserver/    TEST-ONLY: the real page + real Go backend over HTTP with recorded API responses, for headless tests
   cmd/p1check/  tiny command-line demo of the gene-list parser
   testdata/vectors/   outputs recorded from the ORIGINAL JavaScript code
   tools/        gen-vectors.mjs, gen-vectors-p2.mjs and gen-vectors-p3.mjs (record the vectors), bench-*.mjs
@@ -31,6 +35,28 @@ go/
 ## How correctness is proven
 
 The Go tests do not just check what the Go code does. `tools/gen-vectors.mjs` runs the original JavaScript modules in `src/core` on thousands of inputs (hand-made edge cases plus seeded random ones) and records the exact outputs in `testdata/vectors`. Every Go package must reproduce those outputs: same strings, same numbers, same error messages, same order. The library model is replayed through a 70-step script and the whole library state is compared after every step.
+
+## Build the desktop app (macOS shown; needs Go, Wails v2 and, for now, Node to build the page)
+
+```bash
+sh go/scripts/prepare-frontend.sh
+```
+
+```bash
+cd go && wails build -platform darwin/arm64 -skipbindings -ldflags "-X main.version=0.2.0"
+```
+
+The app is written to `go/build/bin/PathwayScope.app`. If the project sits in an iCloud-synced folder the built-in signing step can fail (extended attributes); copy the bundle out with `ditto --noextattr --norsrc` and run `codesign --force --deep -s -` on the copy.
+
+## Run the headless end-to-end tests (no window opens)
+
+```bash
+cd go && go build -o build/e2eserver ./cmd/e2eserver
+```
+
+```bash
+PW_SKIP_WEBSERVER=1 npx playwright test --project=go --project=go-webkit
+```
 
 ## Commands
 

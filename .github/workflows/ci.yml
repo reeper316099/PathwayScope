@@ -59,7 +59,43 @@ jobs:
           cache-dependency-path: go/go.sum
       - name: Format check
         run: test -z "$(gofmt -l .)"
+      # Only the internal packages and the headless test server: the window code (the Wails shell in go/) needs the system web view
+      # libraries and is built by the release workflow, not here.
       - name: Vet
-        run: go vet ./...
+        run: go vet ./internal/... ./cmd/...
       - name: Tests
-        run: go test -race ./...
+        run: go test -race ./internal/... ./cmd/...
+
+  # The Go app's page and backend together, headless (no window): the real web page against the real Go backend with recorded
+  # real API responses (go/cmd/e2eserver), in Chromium and in WebKit (the engine of the macOS and Linux web views).
+  go-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - run: npm ci
+      - name: Build the page and the test server
+        run: |
+          sh go/scripts/prepare-frontend.sh
+          cd go && go build -o build/e2eserver ./cmd/e2eserver
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Go app end-to-end tests
+        run: |
+          PW_SKIP_WEBSERVER=1 npx playwright test --project=go --retries=0
+          PW_SKIP_WEBSERVER=1 npx playwright test --project=go-webkit --retries=0
+      - name: Keep the Playwright results if something failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-playwright-results
+          path: test-results/
+          retention-days: 7

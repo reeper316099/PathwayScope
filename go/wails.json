@@ -1,0 +1,16 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "PathwayScope",
+  "outputfilename": "PathwayScope",
+  "frontend:install": "",
+  "frontend:build": "",
+  "assetdir": "frontend/dist",
+  "author": { "name": "reeper316099", "email": "coding31609@gmail.com" },
+  "info": {
+    "companyName": "reeper316099",
+    "productName": "PathwayScope",
+    "productVersion": "0.2.0",
+    "copyright": "MIT License",
+    "comments": "Interactive pathway explorer on the Reactome knowledgebase"
+  }
+}

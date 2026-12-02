@@ -254,7 +254,7 @@ async function boot() {
     window.api.onMenuAction(handleAction);
     const info = await window.api.getAppInfo();
     if (info.ok)
-      aboutInfo = `Version ${info.version} · Electron ${info.electron} · ${info.platform}`;
+      aboutInfo = `Version ${info.version} · ${info.runtime ?? `Electron ${info.electron}`} · ${info.platform}`;
   } else {
     bindBrowserShortcuts();
     aboutInfo = 'Web version';

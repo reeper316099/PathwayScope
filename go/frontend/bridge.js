@@ -1,0 +1,116 @@
+// Desktop bridge: gives the page the same `window.api` the Electron preload exposed (nine functions), on top of the Go shell.
+// In the real app the calls go through the Wails runtime. In the headless end-to-end server (tests only, which sets a
+// <meta name="ps-api-endpoint"> tag) they go over HTTP to the same Go code. This file holds no secrets and no logic: every
+// argument is validated again in Go.
+(() => {
+  'use strict';
+  const expect = (condition, message) => {
+    if (!condition) throw new TypeError(message);
+  };
+  const endpoint = document.querySelector('meta[name="ps-api-endpoint"]')?.content ?? null;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // Waits (up to 10 s) until the Wails runtime has injected its objects.
+  async function wails() {
+    for (let i = 0; i < 400; i += 1) {
+      if (window.go?.desktop?.Bridge && window.runtime?.EventsOn) return;
+      await sleep(25);
+    }
+    throw new Error('The desktop runtime did not start.');
+  }
+
+  // Calls one Go function by name and returns its answer.
+  async function call(name, ...args) {
+    if (endpoint) {
+      const res = await fetch(`${endpoint}${name}`, { method: 'POST', body: JSON.stringify(args) });
+      return res.json();
+    }
+    await wails();
+    return window.go.desktop.Bridge[name](...args);
+  }
+
+  // Copies only the option fields the Go side understands.
+  function pickFetchOptions(options = {}) {
+    expect(options && typeof options === 'object', 'options must be an object');
+    const { method, headers, body, cacheTtlSeconds, timeoutMs, label, kind, owners } = options;
+    return { method, headers, body, cacheTtlSeconds, timeoutMs, label, kind, owners };
+  }
+
+  const api = {
+    // Fetches a URL via the Go backend (allowlist, rate limit, disk cache).
+    fetchJson: (url, options) => {
+      expect(typeof url === 'string', 'url must be a string');
+      return call('FetchJson', url, pickFetchOptions(options));
+    },
+    // Asks Go to show a native "Save as" dialog and write the file.
+    saveFile: (request) => {
+      expect(request && typeof request === 'object', 'request must be an object');
+      const { defaultName, content, encoding } = request;
+      return call('SaveFile', { defaultName, content, encoding });
+    },
+    // Opens an allowlisted https link in the system browser.
+    openExternal: (url) => {
+      expect(typeof url === 'string', 'url must be a string');
+      return call('OpenExternal', url);
+    },
+    // Returns app name, version and platform for the About dialog.
+    getAppInfo: () => call('GetAppInfo'),
+    // Lists cached lookups for the Home page and "Manage stored data".
+    listCache: () => call('ListCache'),
+    // Deletes one cached lookup by key, or every one with the word "all".
+    deleteCacheEntry: (key) => {
+      expect(typeof key === 'string', 'key must be a string');
+      return call('DeleteCacheEntry', key);
+    },
+    // Deletes the cached data that belongs only to one library item; shared data stays.
+    removeCacheOwner: (owner) => {
+      expect(typeof owner === 'string', 'owner must be a string');
+      return call('RemoveCacheOwner', owner);
+    },
+    // Pins or unpins a library item's cached data (pinned data is served as a frozen snapshot).
+    setCachePinned: (owner, pinned) => {
+      expect(typeof owner === 'string', 'owner must be a string');
+      return call('SetCachePinned', owner, pinned === true);
+    },
+    // One-way subscription to native menu actions; returns a function that unsubscribes.
+    onMenuAction: (callback) => {
+      expect(typeof callback === 'function', 'callback must be a function');
+      let off = () => {};
+      let closed = false;
+      if (endpoint) {
+        const source = new EventSource(`${endpoint}../__events`);
+        source.onmessage = (event) => callback(JSON.parse(event.data));
+        off = () => source.close();
+      } else {
+        wails().then(() => {
+          if (!closed) off = window.runtime.EventsOn('menu:action', callback);
+        });
+      }
+      return () => {
+        closed = true;
+        off();
+      };
+    },
+  };
+  Object.freeze(api);
+  Object.defineProperty(window, 'api', { value: api, writable: false, configurable: false });
+
+  // Never let the app window navigate away: external links go to the system browser (Go re-checks the host allowlist),
+  // everything else is ignored. This replaces Electron's will-navigate and window-open handlers.
+  document.addEventListener(
+    'click',
+    (event) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!link) return;
+      const url = new URL(link.href, location.href);
+      if (url.origin === location.origin) return; // in-app links (#/home ...)
+      event.preventDefault();
+      if (!link.hasAttribute('data-external') && /^https?:$/.test(url.protocol)) api.openExternal(url.href);
+    },
+    true,
+  );
+  window.open = (url) => {
+    if (typeof url === 'string' && /^https:/i.test(url)) api.openExternal(url);
+    return null;
+  };
+})();

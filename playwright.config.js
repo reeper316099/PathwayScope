@@ -30,13 +30,28 @@ export default defineConfig({
       },
     },
     { name: 'electron', testMatch: /electron\/.*\.spec\.js/ },
+    // The Go app: the real page against the real Go backend over HTTP, headless (go/cmd/e2eserver; build it first).
+    {
+      name: 'go',
+      testMatch: /go\/.*\.spec\.js/,
+      use: { channel, viewport: { width: 1400, height: 900 } },
+    },
+    // The same suite in headless WebKit, the engine of the macOS and Linux web views (closest check without opening a window).
+    {
+      name: 'go-webkit',
+      testMatch: /go\/.*\.spec\.js/,
+      use: { browserName: 'webkit', viewport: { width: 1400, height: 900 } },
+    },
     { name: 'packaged', testMatch: /packaged\/.*\.spec\.js/ },
   ],
-  webServer: {
-    command:
-      'npm run build:web:e2e && npx vite preview --outDir ../dist-web --port 4173 --strictPort',
-    url: 'http://localhost:4173/',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  // Skipped with PW_SKIP_WEBSERVER=1 (the Go and Electron projects do not need the website server).
+  webServer: process.env.PW_SKIP_WEBSERVER
+    ? undefined
+    : {
+        command:
+          'npm run build:web:e2e && npx vite preview --outDir ../dist-web --port 4173 --strictPort',
+        url: 'http://localhost:4173/',
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
 });
