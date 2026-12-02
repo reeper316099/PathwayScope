@@ -4,6 +4,10 @@ All notable changes to PathwayScope are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Chart.js, Cytoscape and DOMPurify are now vendored in `src/vendor/` (one minified ES module each, with licences) and imported by relative path. The website and desktop builds behave the same; this lets the Go port build the page without Node.
+
 ### Removed
 
 - The GitHub Pages deployment workflow (`pages.yml`). The website build itself (`npm run build:web`) and its tests are unchanged; it can be hosted anywhere.

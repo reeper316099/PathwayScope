@@ -8,7 +8,7 @@ import {
   LinearScale,
   PointElement,
   Tooltip,
-} from 'chart.js';
+} from '../vendor/chart.js';
 import { NEG_LOG10_CAP, formatFoundTotal, formatPValue, negLog10 } from '../core/stats.js';
 import { dataUrlToBase64, saveOrDownload } from './files.js';
 import { SIG_GLYPH, sigLegend } from './badges.js';

@@ -152,6 +152,27 @@ test('styles that the page sets from JavaScript really are applied (tree indenta
     .toBeGreaterThan(0);
 });
 
+test('the page is built without Node: native ES modules and vendored libraries, no bundle, and the strict policy is in the page', async () => {
+  await open(page, server, '#/home');
+  const info = await page.evaluate(() => ({
+    scripts: [...document.scripts].map((x) => x.getAttribute('src')),
+    policy: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content,
+    resources: performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname),
+  }));
+  // one bridge script first, then the page's own main module: no generated bundle such as assets/index-<hash>.js
+  expect(info.scripts).toEqual(['./bridge.js', './main.js']);
+  expect(info.resources.some((p) => p.startsWith('/assets/'))).toBe(false);
+  // the page loads as many separate modules (the browser fetches them), including its own core and UI code
+  expect(info.resources.filter((p) => p.endsWith('.js')).length).toBeGreaterThan(20);
+  expect(info.resources).toEqual(expect.arrayContaining(['/core/stats.js', '/ui/homeView.js', '/core/http.js']));
+  // the same rules as the Electron build, and nothing that would allow inline code or outside connections
+  expect(info.policy).toContain("script-src 'self'");
+  expect(info.policy).toContain("connect-src 'self'");
+  expect(info.policy).not.toMatch(/unsafe-inline|unsafe-eval|https?:|\*/);
+  // the third-party libraries are the committed, vendored files (not packages resolved from node_modules)
+  expect(info.resources).toEqual(expect.arrayContaining(['/vendor/chart.js', '/vendor/cytoscape.js', '/vendor/dompurify.js']));
+});
+
 test('native menu actions reach the page: Settings opens, dark mode toggles, Home opens', async () => {
   await open(page, server, '#/home');
   const emit = (action, payload) => fetch(`${server.url}/__emit`, { method: 'POST', body: JSON.stringify({ action, payload }) });

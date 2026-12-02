@@ -81,11 +81,13 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
+      # Node is only used by the test runner (Playwright) below; the page and the Go programs are built without it.
       - run: npm ci
-      - name: Build the page and the test server
+      - name: Build the page and the test server (no Node involved)
         run: |
-          sh go/scripts/prepare-frontend.sh
-          cd go && go build -o build/e2eserver ./cmd/e2eserver
+          cd go
+          go run ./tools/prepare
+          go build -o build/e2eserver ./cmd/e2eserver
       - name: Install browsers
         run: npx playwright install --with-deps chromium webkit
       - name: Go app end-to-end tests

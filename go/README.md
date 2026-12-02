@@ -10,7 +10,8 @@ This folder is the Go port of PathwayScope. The JavaScript/Electron app in the r
 | 2 | Services: request validation, allowlists, rate limiter, disk cache (owners, pins), HTTPS fetcher | done |
 | 3 | API clients: Reactome content and analysis, UniProt, NCBI (`api`, `reactome`, `geneinfo`, `jsonq`) | done |
 | 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | done: runs in a real window and fetched live data; menu clicks, dialogs, window-position restore and a startup benchmark are not checked yet (see the phase 4 report) |
-| 5 to 7 | no-Node frontend, packaging, cutover | not started |
+| 5 | The page without Node: vendored libraries, native ES modules, a Go prepare step | done |
+| 6 to 7 | packaging, cutover | not started |
 
 ## Layout
 
@@ -25,6 +26,7 @@ go/
     desktop/ windowstate/ fixturetls/                                              (phase 4: the app's backend)
     testutil/   loads the recorded JavaScript outputs
     bench/      benchmarks that match tools/bench-js.mjs
+  tools/prepare     builds the page without Node (copy, minify, policy, bridge); tools/measure-page-load.mjs compares page builds
   main.go menu.go   the Wails shell (window, native menu, dialogs); frontend/bridge.js gives the page window.api
   cmd/e2eserver/    TEST-ONLY: the real page + real Go backend over HTTP with recorded API responses, for headless tests
   cmd/p1check/  tiny command-line demo of the gene-list parser
@@ -36,10 +38,10 @@ go/
 
 The Go tests do not just check what the Go code does. `tools/gen-vectors.mjs` runs the original JavaScript modules in `src/core` on thousands of inputs (hand-made edge cases plus seeded random ones) and records the exact outputs in `testdata/vectors`. Every Go package must reproduce those outputs: same strings, same numbers, same error messages, same order. The library model is replayed through a 70-step script and the whole library state is compared after every step.
 
-## Build the desktop app (macOS shown; needs Go, Wails v2 and, for now, Node to build the page)
+## Build the desktop app (macOS shown; needs Go and Wails v2; no Node)
 
 ```bash
-sh go/scripts/prepare-frontend.sh
+cd go && go run ./tools/prepare
 ```
 
 ```bash

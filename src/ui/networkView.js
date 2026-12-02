@@ -1,5 +1,5 @@
 // Cytoscape network: gene circles <-> pathway rounded rectangles for the top N pathways, with a text-table fallback.
-import cytoscape from 'cytoscape';
+import cytoscape from '../vendor/cytoscape.js';
 import { buildNetwork, DEFAULT_TOP_N } from '../core/network.js';
 import { compareRows } from '../core/stats.js';
 import { friendlyError, toast } from './cards.js';

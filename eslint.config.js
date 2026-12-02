@@ -22,6 +22,7 @@ export default [
       'node_modules/**',
       'docs/**',
       'go/**',
+      'src/vendor/**',
     ],
   },
   js.configs.recommended,

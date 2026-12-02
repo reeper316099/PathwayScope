@@ -1,5 +1,5 @@
 // Sanitizes Reactome's SVG export before it is inlined: no scripts, no foreign content, no external references.
-import DOMPurify from 'dompurify';
+import DOMPurify from '../vendor/dompurify.js';
 
 // Reactome's embedded PNGs wrap their base64 text across lines, so whitespace is allowed inside the data.
 export const DATA_PNG = /^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/;
