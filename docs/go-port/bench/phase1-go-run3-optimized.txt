@@ -1,0 +1,66 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/reeper316099/PathwayScope/go/internal/bench
+cpu: Apple M2
+BenchmarkParseGeneList5000-8         	     290	   4122963 ns/op	 2606612 B/op	   15023 allocs/op
+BenchmarkParseGeneList5000-8         	     291	   4112410 ns/op	 2606177 B/op	   15023 allocs/op
+BenchmarkParseGeneList5000-8         	     286	   4143743 ns/op	 2607254 B/op	   15023 allocs/op
+BenchmarkParseGeneList5000-8         	     291	   4138567 ns/op	 2606318 B/op	   15023 allocs/op
+BenchmarkParseGeneList5000-8         	     290	   4131954 ns/op	 2606213 B/op	   15023 allocs/op
+BenchmarkParseGeneListMessy20000-8   	      75	  15585863 ns/op	 7163039 B/op	   26958 allocs/op
+BenchmarkParseGeneListMessy20000-8   	      76	  15766541 ns/op	 7164228 B/op	   26959 allocs/op
+BenchmarkParseGeneListMessy20000-8   	      76	  15787655 ns/op	 7164916 B/op	   26959 allocs/op
+BenchmarkParseGeneListMessy20000-8   	      74	  15876230 ns/op	 7164025 B/op	   26959 allocs/op
+BenchmarkParseGeneListMessy20000-8   	      75	  15680668 ns/op	 7164254 B/op	   26959 allocs/op
+BenchmarkBuildHierarchy-8            	    1927	    622824 ns/op	 1491746 B/op	   10840 allocs/op
+BenchmarkBuildHierarchy-8            	    1938	    625545 ns/op	 1491745 B/op	   10840 allocs/op
+BenchmarkBuildHierarchy-8            	    1923	    624672 ns/op	 1491745 B/op	   10840 allocs/op
+BenchmarkBuildHierarchy-8            	    1933	    622577 ns/op	 1491746 B/op	   10840 allocs/op
+BenchmarkBuildHierarchy-8            	    1941	    627706 ns/op	 1491745 B/op	   10840 allocs/op
+BenchmarkSearchByName-8              	    3654	    326289 ns/op	   88658 B/op	    1443 allocs/op
+BenchmarkSearchByName-8              	    3657	    326649 ns/op	   88617 B/op	    1443 allocs/op
+BenchmarkSearchByName-8              	    3679	    327520 ns/op	   88706 B/op	    1443 allocs/op
+BenchmarkSearchByName-8              	    3675	    326137 ns/op	   88676 B/op	    1443 allocs/op
+BenchmarkSearchByName-8              	    3676	    327208 ns/op	   88646 B/op	    1443 allocs/op
+BenchmarkFlattenVisibleAllOpen-8     	    2143	    555541 ns/op	  787488 B/op	    4080 allocs/op
+BenchmarkFlattenVisibleAllOpen-8     	    2144	    558625 ns/op	  787488 B/op	    4080 allocs/op
+BenchmarkFlattenVisibleAllOpen-8     	    2162	    560651 ns/op	  787488 B/op	    4080 allocs/op
+BenchmarkFlattenVisibleAllOpen-8     	    2152	    555942 ns/op	  787488 B/op	    4080 allocs/op
+BenchmarkFlattenVisibleAllOpen-8     	    2154	    555923 ns/op	  787488 B/op	    4080 allocs/op
+BenchmarkBuildNetworkTop50-8         	     706	   1707524 ns/op	 1013120 B/op	   11858 allocs/op
+BenchmarkBuildNetworkTop50-8         	     687	   1704473 ns/op	 1013120 B/op	   11858 allocs/op
+BenchmarkBuildNetworkTop50-8         	     692	   1705278 ns/op	 1013120 B/op	   11858 allocs/op
+BenchmarkBuildNetworkTop50-8         	     706	   1704950 ns/op	 1013120 B/op	   11858 allocs/op
+BenchmarkBuildNetworkTop50-8         	     705	   1707470 ns/op	 1013120 B/op	   11858 allocs/op
+BenchmarkEnrichmentToCSV5000-8       	     272	   4407984 ns/op	 4241120 B/op	   98719 allocs/op
+BenchmarkEnrichmentToCSV5000-8       	     273	   4391116 ns/op	 4241117 B/op	   98718 allocs/op
+BenchmarkEnrichmentToCSV5000-8       	     272	   4382745 ns/op	 4241128 B/op	   98719 allocs/op
+BenchmarkEnrichmentToCSV5000-8       	     272	   4405250 ns/op	 4241115 B/op	   98718 allocs/op
+BenchmarkEnrichmentToCSV5000-8       	     273	   4382922 ns/op	 4241132 B/op	   98719 allocs/op
+BenchmarkFormatPValue100000-8        	      60	  19992885 ns/op	 6685605 B/op	  599174 allocs/op
+BenchmarkFormatPValue100000-8        	      60	  20070115 ns/op	 6685604 B/op	  599174 allocs/op
+BenchmarkFormatPValue100000-8        	      56	  20114701 ns/op	 6685603 B/op	  599174 allocs/op
+BenchmarkFormatPValue100000-8        	      60	  20005905 ns/op	 6685606 B/op	  599174 allocs/op
+BenchmarkFormatPValue100000-8        	      60	  20003182 ns/op	 6685605 B/op	  599174 allocs/op
+BenchmarkComputeUsage-8              	     268	   4440203 ns/op	 5870474 B/op	   27435 allocs/op
+BenchmarkComputeUsage-8              	     267	   4452685 ns/op	 5877044 B/op	   27435 allocs/op
+BenchmarkComputeUsage-8              	     270	   4438800 ns/op	 5873460 B/op	   27435 allocs/op
+BenchmarkComputeUsage-8              	     271	   4458412 ns/op	 5877655 B/op	   27436 allocs/op
+BenchmarkComputeUsage-8              	     270	   4463168 ns/op	 5870021 B/op	   27435 allocs/op
+BenchmarkStorageBreakdown-8          	    1267	    945234 ns/op	   16712 B/op	     213 allocs/op
+BenchmarkStorageBreakdown-8          	    1269	    949263 ns/op	   16712 B/op	     213 allocs/op
+BenchmarkStorageBreakdown-8          	    1267	    948397 ns/op	   16712 B/op	     213 allocs/op
+BenchmarkStorageBreakdown-8          	    1275	    943571 ns/op	   16712 B/op	     213 allocs/op
+BenchmarkStorageBreakdown-8          	    1266	    943316 ns/op	   16712 B/op	     213 allocs/op
+BenchmarkParseSession20000-8         	      18	  62814900 ns/op	41165576 B/op	  800982 allocs/op
+BenchmarkParseSession20000-8         	      18	  63390345 ns/op	41166110 B/op	  800983 allocs/op
+BenchmarkParseSession20000-8         	      18	  62917340 ns/op	41166520 B/op	  800986 allocs/op
+BenchmarkParseSession20000-8         	      19	  62984577 ns/op	41166618 B/op	  800986 allocs/op
+BenchmarkParseSession20000-8         	      19	  62855226 ns/op	41166382 B/op	  800985 allocs/op
+BenchmarkSerializeSession20000-8     	      76	  15746990 ns/op	27785125 B/op	      21 allocs/op
+BenchmarkSerializeSession20000-8     	      73	  15807768 ns/op	29475719 B/op	      23 allocs/op
+BenchmarkSerializeSession20000-8     	      72	  15366542 ns/op	21293666 B/op	      12 allocs/op
+BenchmarkSerializeSession20000-8     	      72	  15711381 ns/op	25913054 B/op	      18 allocs/op
+BenchmarkSerializeSession20000-8     	      67	  15636517 ns/op	24375599 B/op	      16 allocs/op
+PASS
+ok  	github.com/reeper316099/PathwayScope/go/internal/bench	82.176s

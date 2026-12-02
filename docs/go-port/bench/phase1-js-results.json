@@ -1,0 +1,66 @@
+{
+ "node": "v22.15.1",
+ "results": [
+  {
+   "label": "parseGeneList 5000",
+   "ms": 2.1118750000000546,
+   "note": "5,000 identifiers, newline separated"
+  },
+  {
+   "label": "parseGeneList messy 20000",
+   "ms": 8.158165999999937,
+   "note": "20,000 quoted tokens"
+  },
+  {
+   "label": "buildHierarchy",
+   "ms": 0.4249999999999545,
+   "note": "2757 nested nodes"
+  },
+  {
+   "label": "searchByName",
+   "ms": 0.16016599999989012,
+   "note": "two words over all pathways"
+  },
+  {
+   "label": "flattenVisible (all open)",
+   "ms": 0.6454160000000684,
+   "note": "every node expanded"
+  },
+  {
+   "label": "buildNetwork top 50",
+   "ms": 0.7741659999999229,
+   "note": "500 rows, 50 shown"
+  },
+  {
+   "label": "enrichmentToCsv 5000",
+   "ms": 4.23091700000009,
+   "note": "5,000 rows"
+  },
+  {
+   "label": "formatPValue x100000",
+   "ms": 9.018625000000156,
+   "note": "100,000 values"
+  },
+  {
+   "label": "computeUsage",
+   "ms": 2768.7609159999993,
+   "note": "2,000 items, 30,000 cache entries"
+  },
+  {
+   "label": "storageBreakdown",
+   "ms": 2949.2713329999824,
+   "note": "same data"
+  },
+  {
+   "label": "parseSession 20000 rows",
+   "ms": 10.3627919999999,
+   "note": "6.0 MB file"
+  },
+  {
+   "label": "serializeSession 20000",
+   "ms": 11.013417000009213,
+   "note": "20,000 rows"
+  }
+ ],
+ "hierNodeCount": 2757
+}

@@ -21,6 +21,7 @@ export default [
       'scratch/**',
       'node_modules/**',
       'docs/**',
+      'go/**',
     ],
   },
   js.configs.recommended,
