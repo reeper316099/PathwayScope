@@ -224,3 +224,6 @@ func TestAppInfoAndPaths(t *testing.T) {
 		t.Fatal("the cache folder must keep the Electron version's name so an existing cache is reused")
 	}
 }
+
+// osReadFile reads a file (small helper so the assets test does not import os twice).
+func osReadFile(path string) ([]byte, error) { return os.ReadFile(path) }

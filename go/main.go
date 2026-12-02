@@ -65,6 +65,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "cannot find the data folder:", err)
 		os.Exit(1)
 	}
+	// Refuse to start with a stale page (see CheckBridgeScript) instead of showing a blank window.
+	if err := desktop.CheckBridgeScript(assets, "desktop"); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
 	cache := diskcache.New(desktop.CacheDir(userData))
 	sh := &shell{}
 	svc := &desktop.Services{

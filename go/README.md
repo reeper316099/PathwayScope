@@ -9,7 +9,7 @@ This folder is the Go port of PathwayScope. The JavaScript/Electron app in the r
 | 1 | Pure logic: stats, gene-list parsing, hierarchy, export and sessions, library model, network, summary, links, describe | done |
 | 2 | Services: request validation, allowlists, rate limiter, disk cache (owners, pins), HTTPS fetcher | done |
 | 3 | API clients: Reactome content and analysis, UniProt, NCBI (`api`, `reactome`, `geneinfo`, `jsonq`) | done |
-| 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | **not finished**: works headless, but in a real window the page does not connect to the backend (open bug, see the phase 4 report) |
+| 4 | Wails shell: window, native menu, the eight bridge functions plus menu events, window state, embedded page; headless end-to-end tests | done: runs in a real window and fetched live data; menu clicks, dialogs, window-position restore and a startup benchmark are not checked yet (see the phase 4 report) |
 | 5 to 7 | no-Node frontend, packaging, cutover | not started |
 
 ## Layout
@@ -46,7 +46,7 @@ sh go/scripts/prepare-frontend.sh
 cd go && wails build -platform darwin/arm64 -skipbindings -ldflags "-X main.version=0.2.0"
 ```
 
-The app is written to `go/build/bin/PathwayScope.app`. If the project sits in an iCloud-synced folder the built-in signing step can fail (extended attributes); copy the bundle out with `ditto --noextattr --norsrc` and run `codesign --force --deep -s -` on the copy.
+Always run the first command before building: the app refuses to start if the page script embedded in it is out of date. The app is written to `go/build/bin/PathwayScope.app`. If the project sits in an iCloud-synced folder the built-in signing step can fail (extended attributes); copy the bundle out with `ditto --noextattr --norsrc` and run `codesign --force --deep -s -` on the copy.
 
 ## Run the headless end-to-end tests (no window opens)
 

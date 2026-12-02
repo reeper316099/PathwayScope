@@ -10,12 +10,46 @@
   const endpoint = document.querySelector('meta[name="ps-api-endpoint"]')?.content ?? null;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // Anything that goes wrong before the page can talk to Go is remembered and shown if the desktop runtime does not start.
+  const problems = [];
+  window.addEventListener('error', (e) => problems.push(`error: ${e.message} (${e.filename}:${e.lineno})`));
+  window.addEventListener('unhandledrejection', (e) => problems.push(`rejected promise: ${e.reason?.message ?? e.reason}`));
+  document.addEventListener('securitypolicyviolation', (e) =>
+    problems.push(`policy ${e.violatedDirective} blocked ${e.blockedURI || 'inline'} (${e.sourceFile || ''}:${e.lineNumber})`),
+  );
+  let panel = null;
+
+  // Shows a plain, visible explanation instead of leaving the page blank (this is also what a user would report).
+  function showProblem(title) {
+    if (panel || !document.body) return;
+    const facts = [
+      `address: ${location.href}`,
+      `window.go: ${typeof window.go}, members: ${Object.keys(window.go ?? {}).join(',') || 'none'}`,
+      `window.go.desktop: ${typeof window.go?.desktop}`,
+      `window.go.desktop.Bridge: ${typeof window.go?.desktop?.Bridge}`,
+      `window.runtime: ${typeof window.runtime}, EventsOn: ${typeof window.runtime?.EventsOn}`,
+      `window.wails: ${typeof window.wails}, WailsInvoke: ${typeof window.WailsInvoke}, wailsbindings: ${typeof window.wailsbindings}`,
+      `webkit message handlers: ${Object.keys(window.webkit?.messageHandlers ?? {}).join(',') || 'none'}`,
+      `scripts: ${[...document.scripts].map((x) => x.getAttribute('src') || 'inline').join(', ')}`,
+      ...problems.map((p) => `- ${p}`),
+    ];
+    panel = document.createElement('pre');
+    panel.setAttribute('role', 'alert');
+    panel.textContent = `PathwayScope: ${title}\n\n${facts.join('\n')}`;
+    Object.assign(panel.style, {
+      position: 'fixed', inset: '0', zIndex: '99999', margin: '0', padding: '24px', overflow: 'auto', whiteSpace: 'pre-wrap',
+      background: '#1b0a0a', color: '#ffd7d7', font: '14px/1.5 ui-monospace, Menlo, monospace',
+    });
+    document.body.append(panel);
+  }
+
   // Waits (up to 10 s) until the Wails runtime has injected its objects.
   async function wails() {
     for (let i = 0; i < 400; i += 1) {
       if (window.go?.desktop?.Bridge && window.runtime?.EventsOn) return;
       await sleep(25);
     }
+    showProblem('the desktop runtime did not start (the page cannot reach the Go backend)');
     throw new Error('The desktop runtime did not start.');
   }
 
@@ -26,7 +60,15 @@
       return res.json();
     }
     await wails();
-    return window.go.desktop.Bridge[name](...args);
+    // A call that is never answered would otherwise leave the page waiting forever.
+    const answer = await Promise.race([
+      window.go.desktop.Bridge[name](...args),
+      sleep(20_000).then(() => {
+        showProblem(`the Go backend did not answer ${name} within 20 seconds`);
+        throw new Error(`The Go backend did not answer ${name}.`);
+      }),
+    ]);
+    return answer;
   }
 
   // Copies only the option fields the Go side understands.

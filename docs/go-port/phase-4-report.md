@@ -4,32 +4,35 @@ Date: 2026-12-01. Machine: Apple M2, 16 GB, macOS 27.0.1. Go 1.27.4, Wails 2.17.
 
 ## Short answer
 
-**The desktop app exists as a Go program and opens a real native window, but in that real window the page does not finish starting: its calls into the Go backend never complete, so the main area stays blank. This is an open bug, found by the one real launch you approved.** What works: the window opens, the native menu bar (File, Edit, Go, View, Window, Help) is there, the page loads and is styled correctly in the real macOS web view, the process shuts down cleanly. The macOS app is 11.9 MB instead of 259.5 MB (21.8x smaller) and the installer image is 5.6 MB instead of 122.9 MB (21.9x smaller). In headless Chromium and WebKit, which use the same page and the same Go bridge code over HTTP, all 9 end-to-end tests pass. So Phase 4 is **not finished**: the Wails runtime path inside a real window is broken and undiagnosed.
+**The desktop app runs in a real native window: the page loads, talks to the Go backend through the Wails bridge, and fetched live Reactome data ("Reactome release: 98 (2026-09-18) · fetched live").** The macOS app is 11.9 MB instead of 259.5 MB (21.8x smaller) and the installer image is 5.6 MB instead of 122.9 MB (21.9x smaller). Memory 4 s after launch was 100 MB instead of 193 MB (1.9x less). **Startup was not faster in the one cold sample I took: 2.2 s until the page's first call to Go returned, against 0.38 s for Electron's warm runs.** That is a single cold launch of a freshly built app, so it proves little either way; it needs repeated launches.
 
-## The one real launch
+Two real launches were done (you approved one, then one more for diagnosis). The first showed a blank page; the cause was **my build process, not Wails** (see below), and a safeguard now stops that from happening silently. In headless Chromium and WebKit, 9 end-to-end tests each pass.
 
-Done once, with a throw-away data folder (`PATHWAYSCOPE_USER_DATA`), by [`tools/launch-once.py`](../../go/tools/launch-once.py): start the app, wait for the page's first call to reach the Go backend (it would write a cache file), measure memory after 5 s, take one screenshot, quit.
+## The real launches
+
+Done with a throw-away data folder (`PATHWAYSCOPE_USER_DATA`) by [`tools/launch-once.py`](../../go/tools/launch-once.py): start the app, wait for the page's first call to reach the Go backend (it writes a cache file), measure memory 4 to 5 s later, take one screenshot, quit.
+
+**Launch 1 (blank page).** The window opened and the page was styled, but the main area stayed blank with "Reactome release: loading..." and no cache file appeared in 40 s ([screenshot](screenshots/phase4-first-launch-stale-build.png)). Cause, found by comparing the two builds: after the first build I moved the bridge type into another Go package, which changed its name in the page from `window.go.main.Bridge` to `window.go.desktop.Bridge`, and updated the page script, **but I never re-ran the step that copies the page into the app**. The app embedded the old script, looked for an object that does not exist, waited 10 s and gave up, leaving the page blank. The headless tests did not catch it because they use the HTTP path of the same script, not the Wails path.
+
+**Fixes.**
+
+- The app now checks its embedded page script at startup and **refuses to start with a clear message** if it does not use the right bridge name (`desktop.CheckBridgeScript`, unit-tested, plus a test that the script in the repository matches the Go package).
+- If the page cannot reach Go at runtime, it now shows a visible panel with what it can see (`window.go`, `window.runtime`, loaded scripts, any policy violations) instead of a blank window; the same happens if a call to Go is not answered within 20 s.
+- `prepare-frontend.sh` is documented as required before every build.
+
+**Launch 2 (working).**
 
 | Result | |
 | --- | --- |
-| Window opened, process alive | yes |
-| Page loaded and styled in the real macOS web view | yes ([screenshot](screenshots/phase4-real-window.png)) |
-| Native menu bar | yes: File, Edit, Go, View, Window, Help (visible in the full screenshot, which I did not commit because it shows your desktop; menu items and shortcuts were not clicked) |
-| Page reached the Go backend within 40 s | **no**: no cache file was written, and the page shows "Reactome release: loading..." with an empty main area |
+| Window opened, page rendered and styled | yes ([screenshot](screenshots/phase4-real-window.png)) |
+| Page reached the Go backend and got real data | yes: the footer shows Reactome release 98 fetched live, and a cache file "Reactome release information" (kind shared) was written to the data folder |
+| Native menu bar | yes: File, Edit, Go, View, Window, Help (visible in the full screenshot, which I did not commit because it shows your desktop); no item was clicked |
+| Time from starting the program until the page's first call to Go had returned | **2.2 s** (cold launch of a newly built app, one sample). This includes the live request to Reactome, which takes about 0.27 s (median of 3 timings), so about 2.0 s without it |
 | Processes | the app plus 3 WebKit helpers (GPU, WebContent, Networking) = 4, the same count as Electron |
-| Memory (physical footprint, 5 s after launch) | 94 MB (app 32 + WebKit helpers 62) against Electron's 193 MB; resident size 180 MB against 457 MB. **Understated:** the page was stuck, so it never did real work |
-| Startup time to a working page | **not measurable**, because the page never finished starting |
+| Memory, physical footprint, 4 s after launch | **100 MB** (app 32 + WebKit helpers 68) against Electron's 193 MB; resident size 189 MB against 457 MB. Idle Home page, one sample |
 | Quit | cleanly on SIGTERM, no leftover processes |
 
-What the screenshot shows: the "Home" tab is visible, which only happens when the page found `window.api`, so my bridge script ran. The page then waits for `getAppInfo()`; my script waits up to 10 s for the Wails objects (`window.go.desktop.Bridge` and `window.runtime.EventsOn`) and then gives up with an error, which leaves the page blank. So one of the two objects never appeared.
-
-What I checked without opening a window again:
-
-- `wails generate module` lists all eight methods as `window['go']['desktop']['Bridge'][...]`, so the object path in my script is correct.
-- In Wails' source the runtime and the bindings are injected through `/wails/runtime.js` and `/wails/ipc.js` placed at the start of the page's head, before the page's own security policy, so I do not yet see why they would be missing.
-- The page's strict policy blocks nothing I can find on the Wails path.
-
-I do not know the cause. The most useful next step is one more launch of a diagnostic build that prints what the page can see (`window.go`, `window.runtime`, `window.wails`, which scripts loaded) in the window itself, and that shows a clear error instead of a blank page if the runtime is missing. I have not launched again; you allowed one launch.
+Caveats on the numbers: one cold sample each; the Electron numbers are the median of six warm runs from Phase 0 and measure "Home page rendered", which is not the same event as "first call to Go returned"; the helpers' memory is found by diffing the list of WebKit processes before and after launch, so it would be wrong if another program started a WebKit process in those seconds.
 
 ## What was built
 
@@ -45,7 +48,7 @@ I do not know the cause. The most useful next step is one more launch of a diagn
 
 The page's only change: the About line shows the runtime name the backend reports instead of always saying "Electron".
 
-The data folder is the same one the Electron version used (`~/Library/Application Support/PathwayScope/pathwayscope-data-cache` and the same file format), so **an existing cache is reused** (checked by the unit tests and the headless suite, not in a real window).
+The data folder is the same one the Electron version used (`~/Library/Application Support/PathwayScope/pathwayscope-data-cache` and the same file format), so **an existing cache is reused** (checked by the unit tests and the headless suite; in the real window a fresh data folder was used).
 
 ## Size and build
 
@@ -68,9 +71,11 @@ Not compared: build time of Electron packaging (never timed in Phase 0), and ins
 - **Mutation check:** I broke the backend in 8 places (pin flag, "delete all", cancel handling, link allowlist, data folder name, size total, window-size limit, maximised flag); all 8 were caught.
 - **End-to-end, headless (ran and passed):** 9 tests in headless **Chromium** and the same 9 in headless **WebKit** (the engine behind the macOS and Linux web views), about 5 seconds each. They run the real page against the real Go backend with **recorded real Reactome, UniProt and NCBI responses**, and cover: Home as start page and an honest empty state; a gene lookup with its protein name and ClinVar count; every cached file tagged on disk and shared data owned by nobody; the HER2 alias becoming one ERBB2 card; a full enrichment analysis with unmapped list, tagged cache, a saved session file and an Analysis card; pinning (files aged 400 days are still served and no request is made); deleting one item without touching others; styles set from JavaScript really applied; native menu events reaching the page; and security (exactly nine functions, frozen, calls to other hosts blocked by the policy, refused requests carry their error codes, only allowlisted links reach the system browser and the page never navigates away).
 - **CI:** two new jobs run these on every push (the Go packages with the race detector, and the headless end-to-end suite in both engines).
-- **Not run:** the native "Save as" and "Open" dialogs, clicking menu items, window-position restore, single-instance behaviour, the Wails runtime bridge working in a real window (it does not, see above), Windows and Linux builds. The packaged app was built and ad-hoc signed, and launched once.
+- **Not run in the real window:** clicking menu items and their shortcuts, the native "Save as" and "Open" dialogs, window-position restore on the next launch (the program was stopped with a signal, not by closing the window), a gene lookup and an analysis against the live services, single-instance behaviour. Not run at all: Windows and Linux builds, repeated launches for a startup benchmark.
 
 ## Found along the way
+
+0. **The blank-window bug was a stale build** (above). The app now verifies its own page script at startup.
 
 1. **WebKit logs a policy complaint.** In WebKit the page's strict Content-Security-Policy produces a console message ("Refused to apply a stylesheet...") when the page sets styles from JavaScript; Chromium stays silent. I investigated whether styles are really blocked: small probes and a rendering test show they are **applied** in WebKit (tree indentation, bar widths). The tests ignore exactly that one message in WebKit and stay strict in Chromium. I could not confirm how the real macOS window behaves.
 2. **Library and history do not carry over from Electron.** The Home library, the recent list and saved sessions live in the page's own storage, which is a different store in the Go app. The cached data files do carry over. A one-time import is a candidate for Phase 6 or 7.
@@ -86,5 +91,6 @@ Not compared: build time of Electron packaging (never timed in Phase 0), and ins
 
 ## Next
 
-1. **Fix the real-window bridge.** I need your OK for one more visible launch with a diagnostic build (it shows what the page can see and a clear error instead of a blank page). After the fix: re-measure startup time and memory with a working page, and check the menu, the Save dialog and window-position restore in the same launch.
-2. Then Phase 5: a page build without Node (vendored libraries, native ES modules), with the same headless suite as the proof.
+1. **Startup benchmark.** Startup was slower than Electron in the one cold sample. To know whether that is real I need repeated launches (for example 7, the first cold) of the same build, each opening a visible window briefly; I will not do that without your OK. If it is real, likely suspects are the WebKit process start-up and parsing the 737 KB page script; the page script could be made smaller in Phase 5.
+2. **Check the rest in a real window** in the same session: menu items and shortcuts, Save dialog, window-position restore.
+3. Then Phase 5: a page build without Node (vendored libraries, native ES modules), with the same headless suite as the proof.
